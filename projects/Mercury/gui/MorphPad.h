@@ -5,7 +5,7 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
-namespace aaom
+namespace mercury
 {
 
 // Bilinear weights over the 4 corners, in MorphEngine's corner order
@@ -65,4 +65,4 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MorphPad)
 };
 
-} // namespace aaom
+} // namespace mercury

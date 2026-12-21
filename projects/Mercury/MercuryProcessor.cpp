@@ -1,5 +1,5 @@
-#include "AAOMProcessor.h"
-#include "AAOMEditor.h"
+#include "MercuryProcessor.h"
+#include "MercuryEditor.h"
 
 #include <algorithm>
 #include <cmath>
@@ -14,7 +14,7 @@
 
 #include <BinaryData.h>
 
-namespace aaom
+namespace mercury
 {
 
 namespace
@@ -204,7 +204,7 @@ bool readIrFile(const juce::File& file, std::vector<float>& samples, double& rat
 
     // Cap at load time, in the file's own time base, so a long file never costs
     // more than the length cap in memory either.
-    const juce::int64 maxRead = static_cast<juce::int64>(AAOMProcessor::kMaxIrSeconds * rate) + 1;
+    const juce::int64 maxRead = static_cast<juce::int64>(MercuryProcessor::kMaxIrSeconds * rate) + 1;
     const int numToRead = static_cast<int>(juce::jmin(reader->lengthInSamples, maxRead));
     truncated = reader->lengthInSamples > maxRead;
     if (numToRead <= 0)
@@ -226,12 +226,12 @@ bool readIrFile(const juce::File& file, std::vector<float>& samples, double& rat
 }
 } // namespace
 
-int AAOMProcessor::numBuiltInModels()
+int MercuryProcessor::numBuiltInModels()
 {
     return kNumBuiltInModels;
 }
 
-juce::String AAOMProcessor::builtInModelName(int index)
+juce::String MercuryProcessor::builtInModelName(int index)
 {
     if (index < 0 || index >= kNumBuiltInModels)
         return {};
@@ -256,7 +256,7 @@ static std::vector<mrta::ParameterInfo> makeParameters()
         // normalised. Defaults on so a normalised model morphs the way it was
         // trained the first time it's loaded, with no extra step.
         {pid::morphSlerp, "Slerp", "Linear", "Spherical", true},
-        // EQ: post-model tone stack, see ParametricEqualizer eq_ in AAOMProcessor.
+        // EQ: post-model tone stack, see ParametricEqualizer eq_ in MercuryProcessor.
         // Detented in 1 dB steps (25 positions over the +/-12 dB range) so the
         // faders click into place like a hardware tone stack rather than sweeping
         // continuously; the look-and-feel draws matching tick marks.
@@ -270,7 +270,7 @@ static std::vector<mrta::ParameterInfo> makeParameters()
     };
 }
 
-AAOMProcessor::AAOMProcessor()
+MercuryProcessor::MercuryProcessor()
 : mrta::BaseProcessor(makeParameters())
 {
     registerParameterCallback(pid::inputGain, [this](float v, bool force) {
@@ -319,18 +319,18 @@ AAOMProcessor::AAOMProcessor()
     loadBundle();
 }
 
-AAOMProcessor::~AAOMProcessor() = default;
+MercuryProcessor::~MercuryProcessor() = default;
 
-juce::String AAOMProcessor::bundleRunSha8() const
+juce::String MercuryProcessor::bundleRunSha8() const
 {
     return engine_.ready() ? juce::String(engine_.model()->runSha8()) : juce::String{};
 }
 
-void AAOMProcessor::loadBundle()
+void MercuryProcessor::loadBundle()
 {
-#ifdef AAOM_DEV_BUNDLE_PATH
+#ifdef MERCURY_DEV_BUNDLE_PATH
     // Dev iteration path: load a bundle from disk without rebuilding the binary.
-    const juce::File devFile{AAOM_DEV_BUNDLE_PATH};
+    const juce::File devFile{MERCURY_DEV_BUNDLE_PATH};
     if (devFile.existsAsFile())
     {
         juce::String devMessage;
@@ -343,7 +343,7 @@ void AAOMProcessor::loadBundle()
     loadBuiltInModel(0);
 }
 
-void AAOMProcessor::loadBuiltInModel(int index)
+void MercuryProcessor::loadBuiltInModel(int index)
 {
     if (index < 0 || index >= kNumBuiltInModels)
         index = 0;
@@ -356,7 +356,7 @@ void AAOMProcessor::loadBuiltInModel(int index)
         bundleError_ = message;
 }
 
-bool AAOMProcessor::loadModelFromFile(const juce::File& file, juce::String& message)
+bool MercuryProcessor::loadModelFromFile(const juce::File& file, juce::String& message)
 {
     if (!file.existsAsFile())
     {
@@ -378,7 +378,7 @@ bool AAOMProcessor::loadModelFromFile(const juce::File& file, juce::String& mess
     return true;
 }
 
-bool AAOMProcessor::applyBundle(const juce::String& jsonText, const juce::File& source, int builtInIndex,
+bool MercuryProcessor::applyBundle(const juce::String& jsonText, const juce::File& source, int builtInIndex,
                                 juce::String& message)
 {
     // Parse before committing anything. A malformed or mismatched bundle must
@@ -452,7 +452,7 @@ bool AAOMProcessor::applyBundle(const juce::String& jsonText, const juce::File& 
     return true;
 }
 
-void AAOMProcessor::rebuildEngine()
+void MercuryProcessor::rebuildEngine()
 {
     if (!engine_.ready() || currentSampleRate_ <= 0.0 || currentBlockSize_ <= 0)
         return; // not prepared yet — prepare() will build the engine instead
@@ -473,19 +473,19 @@ void AAOMProcessor::rebuildEngine()
     engine_.prepare(innerRate, innerBlock);
 }
 
-juce::String AAOMProcessor::modelDisplayName() const
+juce::String MercuryProcessor::modelDisplayName() const
 {
     return usingBuiltInModel() ? builtInModelName(builtInIndex_) : modelFile_.getFileNameWithoutExtension();
 }
 
-juce::PropertiesFile* AAOMProcessor::settings()
+juce::PropertiesFile* MercuryProcessor::settings()
 {
     if (appProps_ == nullptr)
     {
         juce::PropertiesFile::Options opts;
-        opts.applicationName = "AllAmpsOnMe";
+        opts.applicationName = "Mercury";
         opts.filenameSuffix = "settings";
-        opts.folderName = "AllAmpsOnMe";
+        opts.folderName = "Mercury";
         opts.osxLibrarySubFolder = "Application Support";
 
         appProps_ = std::make_unique<juce::ApplicationProperties>();
@@ -494,10 +494,10 @@ juce::PropertiesFile* AAOMProcessor::settings()
     return appProps_->getUserSettings();
 }
 
-juce::StringArray AAOMProcessor::recentFiles(const juce::String& key) const
+juce::StringArray MercuryProcessor::recentFiles(const juce::String& key) const
 {
     // The properties file is lazily created; reading recents is logically const.
-    auto* props = const_cast<AAOMProcessor*>(this)->settings();
+    auto* props = const_cast<MercuryProcessor*>(this)->settings();
     if (props == nullptr)
         return {};
 
@@ -507,7 +507,7 @@ juce::StringArray AAOMProcessor::recentFiles(const juce::String& key) const
     return recents;
 }
 
-void AAOMProcessor::noteRecentFile(const juce::String& key, const juce::File& file)
+void MercuryProcessor::noteRecentFile(const juce::String& key, const juce::File& file)
 {
     auto* props = settings();
     if (props == nullptr)
@@ -525,12 +525,12 @@ void AAOMProcessor::noteRecentFile(const juce::String& key, const juce::File& fi
     props->saveIfNeeded();
 }
 
-juce::StringArray AAOMProcessor::recentModelFiles() const
+juce::StringArray MercuryProcessor::recentModelFiles() const
 {
     return recentFiles("recentModels");
 }
 
-void AAOMProcessor::clearRecentModelFiles()
+void MercuryProcessor::clearRecentModelFiles()
 {
     if (auto* props = settings())
     {
@@ -539,12 +539,12 @@ void AAOMProcessor::clearRecentModelFiles()
     }
 }
 
-juce::StringArray AAOMProcessor::recentIrFiles() const
+juce::StringArray MercuryProcessor::recentIrFiles() const
 {
     return recentFiles("recentIrs");
 }
 
-void AAOMProcessor::clearRecentIrFiles()
+void MercuryProcessor::clearRecentIrFiles()
 {
     if (auto* props = settings())
     {
@@ -556,12 +556,12 @@ void AAOMProcessor::clearRecentIrFiles()
 //==============================================================================
 // Cabinet IR
 
-juce::String AAOMProcessor::irDisplayName() const
+juce::String MercuryProcessor::irDisplayName() const
 {
     return irLoaded() ? irFile_.getFileNameWithoutExtension() : juce::String{};
 }
 
-bool AAOMProcessor::loadIrFromFile(const juce::File& file, juce::String& message)
+bool MercuryProcessor::loadIrFromFile(const juce::File& file, juce::String& message)
 {
     if (!file.existsAsFile())
     {
@@ -607,7 +607,7 @@ bool AAOMProcessor::loadIrFromFile(const juce::File& file, juce::String& message
     return true;
 }
 
-void AAOMProcessor::clearIr()
+void MercuryProcessor::clearIr()
 {
     suspendProcessing(true);
     {
@@ -625,7 +625,7 @@ void AAOMProcessor::clearIr()
     irGen_.fetch_add(1);
 }
 
-void AAOMProcessor::rebuildConvolver()
+void MercuryProcessor::rebuildConvolver()
 {
     if (irSource_.empty() || currentSampleRate_ <= 0.0)
     {
@@ -706,7 +706,7 @@ void AAOMProcessor::rebuildConvolver()
     irStatus_ = status;
 }
 
-juce::String AAOMProcessor::catalogueTextFor(const juce::File& source, int builtInIndex) const
+juce::String MercuryProcessor::catalogueTextFor(const juce::File& source, int builtInIndex) const
 {
     // A built-in model uses the catalogue compiled in beside it; a bundle loaded
     // from disk uses the catalogue shipped in its own folder.
@@ -720,7 +720,7 @@ juce::String AAOMProcessor::catalogueTextFor(const juce::File& source, int built
     return sibling != juce::File{} ? sibling.loadFileAsString() : juce::String{};
 }
 
-void AAOMProcessor::loadCatalog()
+void MercuryProcessor::loadCatalog()
 {
     catalog_.clear();
     if (!engine_.ready())
@@ -730,8 +730,8 @@ void AAOMProcessor::loadCatalog()
                               juce::String(engine_.model()->runSha8()));
 }
 
-std::array<CornerInfo, AAOMProcessor::kNumCorners>
-AAOMProcessor::carryCornersTo(const MorphModel& model, const std::vector<CornerInfo>& newCatalog,
+std::array<CornerInfo, MercuryProcessor::kNumCorners>
+MercuryProcessor::carryCornersTo(const MorphModel& model, const std::vector<CornerInfo>& newCatalog,
                               int& numLost) const
 {
     std::array<CornerInfo, kNumCorners> result;
@@ -773,14 +773,14 @@ AAOMProcessor::carryCornersTo(const MorphModel& model, const std::vector<CornerI
     return result;
 }
 
-juce::String AAOMProcessor::catalogProfileName(int i) const
+juce::String MercuryProcessor::catalogProfileName(int i) const
 {
     if (i < 0 || i >= static_cast<int>(catalog_.size()))
         return {};
     return catalog_[static_cast<std::size_t>(i)].name;
 }
 
-bool AAOMProcessor::loadCatalogProfile(int corner, int profileIndex)
+bool MercuryProcessor::loadCatalogProfile(int corner, int profileIndex)
 {
     if (corner < 0 || corner >= kNumCorners)
         return false;
@@ -793,7 +793,7 @@ bool AAOMProcessor::loadCatalogProfile(int corner, int profileIndex)
     return true;
 }
 
-void AAOMProcessor::seedCornersFromBundle()
+void MercuryProcessor::seedCornersFromBundle()
 {
     for (auto& c : corners_)
         c = CornerInfo{};
@@ -812,7 +812,7 @@ void AAOMProcessor::seedCornersFromBundle()
     cornerGen_.fetch_add(1);
 }
 
-void AAOMProcessor::pushCornerToEngine(int i)
+void MercuryProcessor::pushCornerToEngine(int i)
 {
     if (i < 0 || i >= kNumCorners)
         return;
@@ -823,7 +823,7 @@ void AAOMProcessor::pushCornerToEngine(int i)
         engine_.queueClear(i);
 }
 
-PasteResult AAOMProcessor::tryPasteProfile(int corner, const juce::String& jsonText, bool allowRunMismatch,
+PasteResult MercuryProcessor::tryPasteProfile(int corner, const juce::String& jsonText, bool allowRunMismatch,
                                            juce::String& message)
 {
     if (corner < 0 || corner >= kNumCorners)
@@ -887,7 +887,7 @@ PasteResult AAOMProcessor::tryPasteProfile(int corner, const juce::String& jsonT
     return runMismatch ? PasteResult::OkRunMismatch : PasteResult::Ok;
 }
 
-void AAOMProcessor::clearCorner(int corner)
+void MercuryProcessor::clearCorner(int corner)
 {
     if (corner < 0 || corner >= kNumCorners)
         return;
@@ -896,7 +896,7 @@ void AAOMProcessor::clearCorner(int corner)
     pushCornerToEngine(corner);
 }
 
-void AAOMProcessor::prepare(double sampleRate, int maxBufferSize)
+void MercuryProcessor::prepare(double sampleRate, int maxBufferSize)
 {
     mono_.assign(static_cast<std::size_t>(juce::jmax(1, maxBufferSize)), 0.0f);
 
@@ -924,7 +924,7 @@ void AAOMProcessor::prepare(double sampleRate, int maxBufferSize)
     rebuildConvolver();
 }
 
-void AAOMProcessor::process(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
+void MercuryProcessor::process(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
     const int numCh = buffer.getNumChannels();
     const int n = buffer.getNumSamples();
@@ -983,23 +983,23 @@ void AAOMProcessor::process(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 //==============================================================================
 // State: parameter tree (via APVTS) + corner profiles as a child node.
 
-void AAOMProcessor::getStateInformation(juce::MemoryBlock& destData)
+void MercuryProcessor::getStateInformation(juce::MemoryBlock& destData)
 {
     juce::ValueTree state = getParameterManager().getAPVTS().copyState();
-    state.removeChild(state.getChildWithName("AAOM_CORNERS"), nullptr);
-    state.removeChild(state.getChildWithName("AAOM_MODEL"), nullptr);
-    state.removeChild(state.getChildWithName("AAOM_IR"), nullptr);
+    state.removeChild(state.getChildWithName("MERCURY_CORNERS"), nullptr);
+    state.removeChild(state.getChildWithName("MERCURY_MODEL"), nullptr);
+    state.removeChild(state.getChildWithName("MERCURY_IR"), nullptr);
 
     // Cab IR: the path only. IR files are big and shared between sessions, so
     // embedding the samples would bloat every save for no benefit.
-    juce::ValueTree irNode{"AAOM_IR"};
+    juce::ValueTree irNode{"MERCURY_IR"};
     irNode.setProperty("path", irLoaded() ? irFile_.getFullPathName() : juce::String{}, nullptr);
     state.addChild(irNode, -1, nullptr);
 
     // Model identity: either the id of a compiled-in model or the path it was
     // loaded from, plus the run sha8 it had when saved so a reload can tell
     // "file is gone" apart from "file changed underneath us".
-    juce::ValueTree modelNode{"AAOM_MODEL"};
+    juce::ValueTree modelNode{"MERCURY_MODEL"};
     modelNode.setProperty("path", usingBuiltInModel() ? juce::String{} : modelFile_.getFullPathName(), nullptr);
     modelNode.setProperty("builtin",
                           usingBuiltInModel() ? juce::String(kBuiltInModels[builtInIndex_].id) : juce::String{},
@@ -1007,7 +1007,7 @@ void AAOMProcessor::getStateInformation(juce::MemoryBlock& destData)
     modelNode.setProperty("sha8", bundleRunSha8(), nullptr);
     state.addChild(modelNode, -1, nullptr);
 
-    juce::ValueTree corners{"AAOM_CORNERS"};
+    juce::ValueTree corners{"MERCURY_CORNERS"};
     for (int i = 0; i < kNumCorners; ++i)
     {
         const auto& c = corners_[static_cast<std::size_t>(i)];
@@ -1028,7 +1028,7 @@ void AAOMProcessor::getStateInformation(juce::MemoryBlock& destData)
     state.writeToStream(mos);
 }
 
-void AAOMProcessor::setStateInformation(const void* data, int sizeInBytes)
+void MercuryProcessor::setStateInformation(const void* data, int sizeInBytes)
 {
     juce::ValueTree state = juce::ValueTree::readFromData(data, sizeInBytes);
     if (!state.isValid())
@@ -1039,7 +1039,7 @@ void AAOMProcessor::setStateInformation(const void* data, int sizeInBytes)
     // Model first: corner embeddings are validated against the live model's
     // embedding_dim, so the right model has to be in place before they load.
     modelWarning_.clear();
-    const juce::ValueTree modelNode = state.getChildWithName("AAOM_MODEL");
+    const juce::ValueTree modelNode = state.getChildWithName("MERCURY_MODEL");
     const juce::String savedPath =
         modelNode.isValid() ? modelNode.getProperty("path", juce::var()).toString() : juce::String{};
     const juce::String savedSha =
@@ -1091,7 +1091,7 @@ void AAOMProcessor::setStateInformation(const void* data, int sizeInBytes)
     // Cab IR: only the path travels in the session, so a file that has moved
     // just means no cab — never a failed restore. Reloading is skipped when the
     // same file is already live, which keeps preset switching off the disk.
-    const juce::ValueTree irNode = state.getChildWithName("AAOM_IR");
+    const juce::ValueTree irNode = state.getChildWithName("MERCURY_IR");
     const juce::String savedIr =
         irNode.isValid() ? irNode.getProperty("path", juce::var()).toString() : juce::String{};
     if (savedIr.isEmpty())
@@ -1111,7 +1111,7 @@ void AAOMProcessor::setStateInformation(const void* data, int sizeInBytes)
     }
 
     // Restore corners (fall back to bundle defaults if the node is absent).
-    juce::ValueTree corners = state.getChildWithName("AAOM_CORNERS");
+    juce::ValueTree corners = state.getChildWithName("MERCURY_CORNERS");
     if (!corners.isValid())
     {
         seedCornersFromBundle();
@@ -1151,11 +1151,11 @@ void AAOMProcessor::setStateInformation(const void* data, int sizeInBytes)
         pushCornerToEngine(i);
 }
 
-juce::AudioProcessorEditor* AAOMProcessor::createEditor()
+juce::AudioProcessorEditor* MercuryProcessor::createEditor()
 {
-    return new AAOMEditor(*this);
+    return new MercuryEditor(*this);
 }
 
-} // namespace aaom
+} // namespace mercury
 
-CREATE_PLUGIN(aaom::AAOMProcessor)
+CREATE_PLUGIN(mercury::MercuryProcessor)

@@ -12,7 +12,7 @@ cd "$(dirname "$0")/.."
 # Defaults to the shipped model package. A missing bundle is a hard error: this
 # used to silently generate a random placeholder instead, which let CI pass while
 # exercising none of the real assets.
-BUNDLE="${1:-projects/AAOM/assets/nam_a2_256/nam_a2_256_bundle.json}"
+BUNDLE="${1:-projects/Mercury/assets/nam_a2_256/nam_a2_256_bundle.json}"
 if [ ! -f "$BUNDLE" ]; then
     echo "error: bundle not found: $BUNDLE" >&2
     echo "       pass a bundle path explicitly, or generate a placeholder with:" >&2
@@ -34,7 +34,7 @@ else
     EIGEN="$NAM_DIR/Dependencies/eigen"
 fi
 
-OUT="build/aaom_selftest"
+OUT="build/mercury_selftest"
 mkdir -p build
 
 # Compile all NAM core sources except the A2 fast path (generic WaveNet only).
@@ -42,8 +42,8 @@ NAM_SRCS=$(ls "$NAM_DIR"/NAM/*.cpp "$NAM_DIR"/NAM/wavenet/*.cpp | grep -v 'a2_fa
 
 # _USE_MATH_DEFINES so M_PI resolves under MinGW/MSYS too, not just glibc.
 g++ -std=c++20 -O2 -DNAM_SAMPLE_FLOAT -D_USE_MATH_DEFINES \
-    -I projects/AAOM/dsp -I "$NAM_DIR" -I "$NAM_DIR/Dependencies/nlohmann" -I "$EIGEN" \
-    tools/selftest.cpp projects/AAOM/dsp/MorphModel.cpp projects/AAOM/dsp/MorphEngine.cpp projects/AAOM/dsp/FftConvolver.cpp \
+    -I projects/Mercury/dsp -I "$NAM_DIR" -I "$NAM_DIR/Dependencies/nlohmann" -I "$EIGEN" \
+    tools/selftest.cpp projects/Mercury/dsp/MorphModel.cpp projects/Mercury/dsp/MorphEngine.cpp projects/Mercury/dsp/FftConvolver.cpp \
     $NAM_SRCS \
     -o "$OUT"
 

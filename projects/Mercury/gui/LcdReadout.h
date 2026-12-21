@@ -4,12 +4,12 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
-namespace aaom
+namespace mercury
 {
 
 // The header's status pill: a small recessed chip with glowing mono text.
 // Currently used only for the model selector, but kept as its own component
-// (rather than folded into AAOMEditor) since it also carries a diagnostic
+// (rather than folded into MercuryEditor) since it also carries a diagnostic
 // tooltip (the loaded model's stats, or the load error/warning) and a click
 // handler, both independent of the editor's own layout code.
 class LcdReadout : public juce::Component, public juce::SettableTooltipClient
@@ -34,4 +34,4 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(LcdReadout)
 };
 
-} // namespace aaom
+} // namespace mercury

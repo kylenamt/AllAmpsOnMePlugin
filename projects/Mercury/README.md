@@ -1,4 +1,4 @@
-# AllAmpsOnMe Morph (`amp_morph`)
+# Mercury (`mercury`)
 
 A VST3/AU/Standalone amp plugin that runs the trained one-to-many FiLM-WaveNet
 (NAM **A2** topology) and lets you **morph between amp/pedal captures in real
@@ -40,8 +40,8 @@ Source layout:
 | `dsp/CornerFifo.h` | lock-free SPSC corner-update queue (message → audio) |
 | `dsp/Resampler.h` | JUCE-free cubic host⇄48 kHz resampling |
 | `dsp/FftConvolver.{h,cpp}` | radix-2 FFT + partitioned convolution for the cab IR |
-| `AAOMProcessor.{h,cpp}` | JUCE processor: params, gains, state, corner logic |
-| `AAOMEditor.{h,cpp}`, `gui/` | XY pad + corner slots UI |
+| `MercuryProcessor.{h,cpp}` | JUCE processor: params, gains, state, corner logic |
+| `MercuryEditor.{h,cpp}`, `gui/` | XY pad + corner slots UI |
 | `assets/bundle.json` | the embedded model (see below) |
 
 The `dsp/` engine is JUCE-free and covered by `tools/selftest.cpp`.
@@ -54,7 +54,7 @@ The plugin embeds one `bundle.json` produced by the AllAmpsOnMe training repo:
 openamp emulate-export-bundle <run_dir>      # → <run>/export/bundle.json
 ```
 
-Copy it to `projects/AAOM/assets/bundle.json` and rebuild — it is baked into the
+Copy it to `projects/Mercury/assets/bundle.json` and rebuild — it is baked into the
 binary via `juce_add_binary_data`. It carries **both** the shared base network
 and the embedding `profiles` (the "Table mean" profile is always present).
 
@@ -65,7 +65,7 @@ and the embedding `profiles` (the "Table mean" profile is always present).
 **Dev iteration** without rebuilding — load a bundle from disk:
 
 ```
-cmake -B build -DAAOM_DEV_BUNDLE_PATH=/abs/path/to/bundle.json
+cmake -B build -DMERCURY_DEV_BUNDLE_PATH=/abs/path/to/bundle.json
 ```
 
 ### Conditioning architectures
@@ -162,7 +162,7 @@ NeuralAmpModelerCore via FetchContent.
 
 ```
 cmake -S . -B build                          # configure (clones JUCE + NAM)
-cmake --build build --target amp_morph_VST3   # or amp_morph_Standalone / amp_morph_AU (macOS)
+cmake --build build --target mercury_VST3   # or mercury_Standalone / mercury_AU (macOS)
 ```
 
 The model always runs at 48 kHz; other host rates are handled by `Resampler48k`.

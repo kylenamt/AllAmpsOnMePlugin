@@ -13,7 +13,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace aaom
+namespace mercury
 {
 
 class CornerFifo
@@ -78,4 +78,4 @@ private:
     std::atomic<uint32_t> readPos_{0};
 };
 
-} // namespace aaom
+} // namespace mercury

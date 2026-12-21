@@ -12,17 +12,17 @@ set(CMAKE_OSX_ARCHITECTURES "arm64")
 set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0")
 
 # Main project
-project(AllAmpsOnMePlugin VERSION 0.1.0 LANGUAGES C CXX)
+project(Mercury VERSION 0.1.0 LANGUAGES C CXX)
 
 # Get 'add_plugin' function and add JUCE to project
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(add_plugin)
 
 # General plugin identity
-set(company_name "AllAmpsOnMe")
-set(company_copyright "AllAmpsOnMe")
-set(company_code "Aaom")
-set(company_bundle_id "com.allampsonme")
+set(company_name "Mercury")
+set(company_copyright "Mercury")
+set(company_code "Mrcy")
+set(company_bundle_id "com.mercury")
 
 # ---------------------------------------------------------------------------
 # NeuralAmpModelerCore (Eigen, MIT). Populated only — we compile its sources
@@ -55,60 +55,60 @@ set(nam_include_dirs
     "${nam_dir}/Dependencies/eigen")
 
 # ---------------------------------------------------------------------------
-# amp_morph — the AllAmpsOnMe embedding-morph amp plugin
+# mercury — the Mercury embedding-morph amp plugin
 # ---------------------------------------------------------------------------
-set(aaom_source "${CMAKE_CURRENT_SOURCE_DIR}/projects/AAOM")
+set(mercury_source "${CMAKE_CURRENT_SOURCE_DIR}/projects/Mercury")
 set(dsp_source "${CMAKE_CURRENT_SOURCE_DIR}/projects/DSP")
 
 # Embed every built-in model package into the binary. Each model lives in its
 # own assets/<run>/ folder holding an exported bundle plus its profile
 # catalogue; the two are run-locked to each other. The BinaryData symbols are
-# derived from the file names and are wired up in AAOMProcessor's built-in
+# derived from the file names and are wired up in MercuryProcessor's built-in
 # table, which also decides which one is the default.
-juce_add_binary_data(amp_morph_bundle SOURCES
-    "${aaom_source}/assets/delta_a2/delta_a2_bundle.json"
-    "${aaom_source}/assets/delta_a2/delta_a2_profiles.json"
-    "${aaom_source}/assets/nam_a2_256/nam_a2_256_bundle.json"
-    "${aaom_source}/assets/nam_a2_256/nam_a2_256_profiles.json"
-    "${aaom_source}/assets/wavenet_a2/bundle.json"
-    "${aaom_source}/assets/wavenet_a2/profiles.json"
-    "${aaom_source}/assets/delta_a2_v2/delta_a2_tanh_r32_512_v2_bundle.json"
-    "${aaom_source}/assets/delta_a2_v2/delta_a2_tanh_r32_512_v2_profiles.json")
+juce_add_binary_data(mercury_bundle SOURCES
+    "${mercury_source}/assets/delta_a2/delta_a2_bundle.json"
+    "${mercury_source}/assets/delta_a2/delta_a2_profiles.json"
+    "${mercury_source}/assets/nam_a2_256/nam_a2_256_bundle.json"
+    "${mercury_source}/assets/nam_a2_256/nam_a2_256_profiles.json"
+    "${mercury_source}/assets/wavenet_a2/bundle.json"
+    "${mercury_source}/assets/wavenet_a2/profiles.json"
+    "${mercury_source}/assets/delta_a2_v2/delta_a2_tanh_r32_512_v2_bundle.json"
+    "${mercury_source}/assets/delta_a2_v2/delta_a2_tanh_r32_512_v2_profiles.json")
 
-add_plugin(amp_morph
+add_plugin(mercury
     VERSION 0.1.0
-    PLUGIN_NAME "AllAmpsOnMe Morph"
-    PROD_NAME AllAmpsOnMeMorph
-    PROD_CODE Aaom
+    PLUGIN_NAME "Mercury"
+    PROD_NAME Mercury
+    PROD_CODE Mrcy
     SYNTH FALSE
     SOURCES
-        ${aaom_source}/AAOMProcessor.cpp
-        ${aaom_source}/AAOMEditor.cpp
-        ${aaom_source}/gui/MorphPad.cpp
-        ${aaom_source}/gui/AmpSlotComponent.cpp
-        ${aaom_source}/gui/ProfileLibrary.cpp
-        ${aaom_source}/gui/LcdReadout.cpp
-        ${aaom_source}/gui/AAOMLookAndFeel.cpp
-        ${aaom_source}/dsp/MorphModel.cpp
-        ${aaom_source}/dsp/MorphEngine.cpp
-        ${aaom_source}/dsp/FftConvolver.cpp
+        ${mercury_source}/MercuryProcessor.cpp
+        ${mercury_source}/MercuryEditor.cpp
+        ${mercury_source}/gui/MorphPad.cpp
+        ${mercury_source}/gui/AmpSlotComponent.cpp
+        ${mercury_source}/gui/ProfileLibrary.cpp
+        ${mercury_source}/gui/LcdReadout.cpp
+        ${mercury_source}/gui/MercuryLookAndFeel.cpp
+        ${mercury_source}/dsp/MorphModel.cpp
+        ${mercury_source}/dsp/MorphEngine.cpp
+        ${mercury_source}/dsp/FftConvolver.cpp
         ${dsp_source}/Biquad.cpp
         ${dsp_source}/ParametricEQ.cpp
         ${nam_core_sources}
     INCLUDE_DIRS
-        ${aaom_source}
-        ${aaom_source}/dsp
+        ${mercury_source}
+        ${mercury_source}/dsp
         ${dsp_source}
         ${nam_include_dirs}
     LINK_LIBS
-        amp_morph_bundle)
+        mercury_bundle)
 
 # NAM core needs C++20 and float I/O samples (matching JUCE's float buffers).
-target_compile_features(amp_morph PUBLIC cxx_std_20)
-target_compile_definitions(amp_morph PRIVATE NAM_SAMPLE_FLOAT=1)
+target_compile_features(mercury PUBLIC cxx_std_20)
+target_compile_definitions(mercury PRIVATE NAM_SAMPLE_FLOAT=1)
 
 # Optional dev iteration: load a bundle from disk instead of the embedded one.
-#   cmake -B build -DAAOM_DEV_BUNDLE_PATH=/abs/path/to/bundle.json
-if(DEFINED AAOM_DEV_BUNDLE_PATH)
-    target_compile_definitions(amp_morph PRIVATE AAOM_DEV_BUNDLE_PATH="${AAOM_DEV_BUNDLE_PATH}")
+#   cmake -B build -DMERCURY_DEV_BUNDLE_PATH=/abs/path/to/bundle.json
+if(DEFINED MERCURY_DEV_BUNDLE_PATH)
+    target_compile_definitions(mercury PRIVATE MERCURY_DEV_BUNDLE_PATH="${MERCURY_DEV_BUNDLE_PATH}")
 endif()

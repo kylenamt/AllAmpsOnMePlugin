@@ -5,10 +5,10 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
-namespace aaom
+namespace mercury
 {
 
-class AAOMProcessor;
+class MercuryProcessor;
 
 // Full-editor overlay: dim scrim + a searchable, virtualized list of the
 // profile catalogue. Opened targeting one corner; picking a row assigns that
@@ -20,7 +20,7 @@ class ProfileLibrary : public juce::Component,
                        private juce::TextEditor::Listener
 {
 public:
-    explicit ProfileLibrary(AAOMProcessor& processor);
+    explicit ProfileLibrary(MercuryProcessor& processor);
     ~ProfileLibrary() override;
 
     std::function<void(int corner, int profileIndex)> onPick;
@@ -43,7 +43,7 @@ private:
 
     void rebuildFilter();
 
-    AAOMProcessor& proc_;
+    MercuryProcessor& proc_;
     int target_ = -1;
     std::vector<int> filtered_; // catalog indices matching the current query
 
@@ -63,4 +63,4 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ProfileLibrary)
 };
 
-} // namespace aaom
+} // namespace mercury

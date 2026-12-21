@@ -2,17 +2,17 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
-namespace aaom
+namespace mercury
 {
 
 // "Morph field" theme: conic-arc rotary dials, flat horizontal sliders
 // (RANGE/SMOOTH), a pill on/off switch (CAB IR, keyed by component ID
 // "cabSwitch"), square icon buttons, and an LCD-styled TextEditor for the
 // profile library's search field.
-class AAOMLookAndFeel : public juce::LookAndFeel_V4
+class MercuryLookAndFeel : public juce::LookAndFeel_V4
 {
 public:
-    AAOMLookAndFeel();
+    MercuryLookAndFeel();
 
     void drawRotarySlider(juce::Graphics&, int x, int y, int width, int height, float sliderPosProportional,
                           float rotaryStartAngle, float rotaryEndAngle, juce::Slider&) override;
@@ -30,7 +30,7 @@ public:
     void fillTextEditorBackground(juce::Graphics&, int width, int height, juce::TextEditor&) override;
     void drawTextEditorOutline(juce::Graphics&, int width, int height, juce::TextEditor&) override;
 
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(AAOMLookAndFeel)
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MercuryLookAndFeel)
 };
 
-} // namespace aaom
+} // namespace mercury

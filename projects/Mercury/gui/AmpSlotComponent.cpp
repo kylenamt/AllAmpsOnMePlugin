@@ -3,7 +3,7 @@
 
 #include <cmath>
 
-namespace aaom
+namespace mercury
 {
 
 namespace
@@ -186,4 +186,4 @@ void AmpSlotComponent::mouseDown(const juce::MouseEvent& e)
         onSelect(index_);
 }
 
-} // namespace aaom
+} // namespace mercury

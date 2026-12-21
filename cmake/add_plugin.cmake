@@ -6,6 +6,14 @@ FetchContent_Declare(juce
 )
 FetchContent_MakeAvailable(juce)
 
+# Where the built VST3 is copied after each build. JUCE's default is the system
+# folder (C:\Program Files\Common Files\VST3 on Windows), which needs admin
+# rights and makes every non-admin build fail. Default to a folder inside the
+# build dir instead, and add it to the DAW's plugin search paths. Point it back
+# at the system folder with -DMERCURY_VST3_COPY_DIR=... if you want a real install.
+set(MERCURY_VST3_COPY_DIR "${CMAKE_BINARY_DIR}/VST3" CACHE PATH
+    "Folder the VST3 is copied to after each build")
+
 # This function adds a JUCE plugin target to this project
 # Arguments:
 #   - TARGET: The name of your plugin target, this allows you to identify which of your plugins will be built.
@@ -54,6 +62,7 @@ function(add_plugin target)
         NEEDS_MIDI_INPUT ${AP_SYNTH}
         NEEDS_MIDI_OUTPUT FALSE
         COPY_PLUGIN_AFTER_BUILD TRUE
+        VST3_COPY_DIR "${MERCURY_VST3_COPY_DIR}"
     )
 
     # Add parameter utils

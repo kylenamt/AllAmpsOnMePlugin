@@ -1,10 +1,10 @@
-#include "AAOMEditor.h"
-#include "AAOMProcessor.h"
+#include "MercuryEditor.h"
+#include "MercuryProcessor.h"
 #include "gui/Palette.h"
 
 #include <cmath>
 
-namespace aaom
+namespace mercury
 {
 
 namespace
@@ -30,13 +30,13 @@ void styleSideLabel(juce::Label& label, const juce::String& text)
 }
 } // namespace
 
-void AAOMEditor::ClickableLabel::mouseDown(const juce::MouseEvent&)
+void MercuryEditor::ClickableLabel::mouseDown(const juce::MouseEvent&)
 {
     if (onClick)
         onClick();
 }
 
-AAOMEditor::AAOMEditor(AAOMProcessor& processor)
+MercuryEditor::MercuryEditor(MercuryProcessor& processor)
 : juce::AudioProcessorEditor(processor)
 , proc_(processor)
 , library_(processor)
@@ -199,13 +199,13 @@ AAOMEditor::AAOMEditor(AAOMProcessor& processor)
     startTimerHz(30);
 }
 
-AAOMEditor::~AAOMEditor()
+MercuryEditor::~MercuryEditor()
 {
     stopTimer();
     setLookAndFeel(nullptr);
 }
 
-void AAOMEditor::timerCallback()
+void MercuryEditor::timerCallback()
 {
     auto& apvts = proc_.getParameterManager().getAPVTS();
     float x = 0.5f, y = 0.5f;
@@ -251,7 +251,7 @@ void AAOMEditor::timerCallback()
     }
 }
 
-void AAOMEditor::refreshModelChip()
+void MercuryEditor::refreshModelChip()
 {
     lastModelGen_ = proc_.modelGeneration();
 
@@ -294,18 +294,18 @@ void AAOMEditor::refreshModelChip()
     refreshCorners();
 }
 
-void AAOMEditor::showModelMenu()
+void MercuryEditor::showModelMenu()
 {
     const juce::StringArray recents = proc_.recentModelFiles();
     const juce::File current = proc_.modelFile();
 
     // IDs: 2 = browse, 3 = clear recents, 100+n = recents[n], 1000+i = built-in i.
     juce::PopupMenu menu;
-    const int numBuiltIn = AAOMProcessor::numBuiltInModels();
+    const int numBuiltIn = MercuryProcessor::numBuiltInModels();
     if (numBuiltIn > 1)
         menu.addSectionHeader("Built-in");
     for (int i = 0; i < numBuiltIn; ++i)
-        menu.addItem(1000 + i, AAOMProcessor::builtInModelName(i), true, proc_.builtInModelIndex() == i);
+        menu.addItem(1000 + i, MercuryProcessor::builtInModelName(i), true, proc_.builtInModelIndex() == i);
 
     if (!recents.isEmpty())
     {
@@ -348,13 +348,13 @@ void AAOMEditor::showModelMenu()
                        });
 }
 
-void AAOMEditor::browseForModel()
+void MercuryEditor::browseForModel()
 {
     const juce::File start = proc_.usingBuiltInModel()
                                  ? juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
                                  : proc_.modelFile().getParentDirectory();
 
-    chooser_ = std::make_unique<juce::FileChooser>("Load an AAOM bundle", start, "*.json");
+    chooser_ = std::make_unique<juce::FileChooser>("Load a model bundle", start, "*.json");
     chooser_->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                           [this](const juce::FileChooser& fc) {
                               const juce::File file = fc.getResult();
@@ -363,7 +363,7 @@ void AAOMEditor::browseForModel()
                           });
 }
 
-void AAOMEditor::loadModel(const juce::File& file)
+void MercuryEditor::loadModel(const juce::File& file)
 {
     juce::String message;
     if (proc_.loadModelFromFile(file, message))
@@ -377,7 +377,7 @@ void AAOMEditor::loadModel(const juce::File& file)
                                                 message, this);
 }
 
-void AAOMEditor::updateCabText()
+void MercuryEditor::updateCabText()
 {
     using namespace palette;
     const bool loaded = proc_.irLoaded();
@@ -387,7 +387,7 @@ void AAOMEditor::updateCabText()
     cabName_.setColour(juce::Label::textColourId, (loaded && lastCabOn_) ? textSecondary : textDisabled);
 }
 
-void AAOMEditor::refreshCabChip()
+void MercuryEditor::refreshCabChip()
 {
     lastIrGen_ = proc_.irGeneration();
     updateCabText();
@@ -399,7 +399,7 @@ void AAOMEditor::refreshCabChip()
     cabName_.setTooltip(tip);
 }
 
-void AAOMEditor::showCabMenu()
+void MercuryEditor::showCabMenu()
 {
     const juce::StringArray recents = proc_.recentIrFiles();
     const juce::File current = proc_.irFile();
@@ -447,7 +447,7 @@ void AAOMEditor::showCabMenu()
     });
 }
 
-void AAOMEditor::browseForIr()
+void MercuryEditor::browseForIr()
 {
     const juce::File start = proc_.irLoaded()
                                  ? proc_.irFile().getParentDirectory()
@@ -463,7 +463,7 @@ void AAOMEditor::browseForIr()
                           });
 }
 
-void AAOMEditor::loadIr(const juce::File& file)
+void MercuryEditor::loadIr(const juce::File& file)
 {
     juce::String message;
     if (proc_.loadIrFromFile(file, message))
@@ -477,7 +477,7 @@ void AAOMEditor::loadIr(const juce::File& file)
                                                 this);
 }
 
-void AAOMEditor::refreshCorners()
+void MercuryEditor::refreshCorners()
 {
     // Reachable from refreshModelChip(), which the constructor calls; bail out
     // rather than dereferencing slots that have not been built yet.
@@ -492,7 +492,7 @@ void AAOMEditor::refreshCorners()
     }
 }
 
-void AAOMEditor::handleSelect(int corner)
+void MercuryEditor::handleSelect(int corner)
 {
     if (proc_.numCatalogProfiles() <= 0)
     {
@@ -503,13 +503,13 @@ void AAOMEditor::handleSelect(int corner)
     library_.open(corner);
 }
 
-void AAOMEditor::handlePick(int corner, int profileIndex)
+void MercuryEditor::handlePick(int corner, int profileIndex)
 {
     if (proc_.loadCatalogProfile(corner, profileIndex))
         refreshCorners();
 }
 
-void AAOMEditor::handlePaste(int corner)
+void MercuryEditor::handlePaste(int corner)
 {
     const juce::String json = juce::SystemClipboard::getTextFromClipboard();
     if (json.trim().isEmpty())
@@ -523,7 +523,7 @@ void AAOMEditor::handlePaste(int corner)
     doPaste(corner, json, false);
 }
 
-void AAOMEditor::doPaste(int corner, const juce::String& json, bool allowRunMismatch)
+void MercuryEditor::doPaste(int corner, const juce::String& json, bool allowRunMismatch)
 {
     juce::String message;
     const PasteResult result = proc_.tryPasteProfile(corner, json, allowRunMismatch, message);
@@ -553,13 +553,13 @@ void AAOMEditor::doPaste(int corner, const juce::String& json, bool allowRunMism
     }
 }
 
-void AAOMEditor::handleClear(int corner)
+void MercuryEditor::handleClear(int corner)
 {
     proc_.clearCorner(corner);
     refreshCorners();
 }
 
-void AAOMEditor::paint(juce::Graphics& g)
+void MercuryEditor::paint(juce::Graphics& g)
 {
     using namespace palette;
     const auto bounds = getLocalBounds().toFloat();
@@ -605,16 +605,10 @@ void AAOMEditor::paint(juce::Graphics& g)
     g.setGradientFill(divGrad);
     g.fillRect(dividerBounds_);
 
-    // Wordmark: two-tone "ALLAMPSONME" + accent "MORPH".
-    auto wordFont = juce::Font(25.0f, juce::Font::plain).withExtraKerningFactor(0.22f);
-    g.setFont(wordFont);
-    const juce::String part1("ALLAMPSONME ");
-    const float w1 = juce::GlyphArrangement::getStringWidth(wordFont, part1);
+    // Wordmark.
+    g.setFont(juce::Font(25.0f, juce::Font::plain).withExtraKerningFactor(0.22f));
     g.setColour(textValue);
-    g.drawText(part1, wordmarkBounds_.withWidth(w1).toNearestInt(), juce::Justification::centredLeft, false);
-    g.setColour(cyan);
-    g.drawText("MORPH", wordmarkBounds_.withX(wordmarkBounds_.getX() + w1).toNearestInt(),
-              juce::Justification::centredLeft, false);
+    g.drawText("MERCURY", wordmarkBounds_.toNearestInt(), juce::Justification::centredLeft, false);
 
     // Help affordance.
     g.setColour(textPrimary.withAlpha(0.45f));
@@ -662,7 +656,7 @@ void AAOMEditor::paint(juce::Graphics& g)
     g.fillRect(cabDividerX_ - 0.5f, cabBarBounds_.getY() + 10.0f, 1.0f, 18.0f);
 }
 
-void AAOMEditor::resized()
+void MercuryEditor::resized()
 {
     auto content = getLocalBounds().reduced(22);
 
@@ -780,4 +774,4 @@ void AAOMEditor::resized()
     }
 }
 
-} // namespace aaom
+} // namespace mercury

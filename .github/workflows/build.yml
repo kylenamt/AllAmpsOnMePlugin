@@ -62,7 +62,7 @@ jobs:
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 
       - name: Build VST3
-        run: cmake --build build --target amp_morph_VST3 --config Release --parallel 4
+        run: cmake --build build --target mercury_VST3 --config Release --parallel 4
 
       # The artefact folder layout differs by CMake generator (some nest outputs under a
       # Release/ subfolder), so collect the built bundles by name wherever they landed.
@@ -70,29 +70,29 @@ jobs:
         if: runner.os != 'Windows'
         run: |
           mkdir -p dist
-          find build/amp_morph_artefacts -name '*.vst3' \
+          find build/mercury_artefacts -name '*.vst3' \
             -prune -exec cp -R {} dist/ \;
           echo "Collected:" && ls -la dist
           test -n "$(ls -A dist)" || { echo "error: nothing packaged"; exit 1; }
-          cd dist && zip -r "$GITHUB_WORKSPACE/AllAmpsOnMeMorph-${{ matrix.label }}.zip" .
+          cd dist && zip -r "$GITHUB_WORKSPACE/Mercury-${{ matrix.label }}.zip" .
 
       - name: Package (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Get-ChildItem build/amp_morph_artefacts -Recurse -Directory -Filter *.vst3 |
+          Get-ChildItem build/mercury_artefacts -Recurse -Directory -Filter *.vst3 |
             ForEach-Object { Copy-Item $_.FullName dist -Recurse }
           Write-Host "Collected:"; Get-ChildItem dist
           if (-not (Get-ChildItem dist)) { throw "nothing packaged" }
-          Compress-Archive -Path dist/* -DestinationPath AllAmpsOnMeMorph-${{ matrix.label }}.zip
+          Compress-Archive -Path dist/* -DestinationPath Mercury-${{ matrix.label }}.zip
 
       # Downloadable from the Actions run page on every build (kept ~90 days).
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AllAmpsOnMeMorph-${{ matrix.label }}
-          path: AllAmpsOnMeMorph-*.zip
+          name: Mercury-${{ matrix.label }}
+          path: Mercury-*.zip
 
   # Publishing runs once, after every platform has built, rather than from inside
   # the matrix. Three concurrent action-gh-release calls race to write the same

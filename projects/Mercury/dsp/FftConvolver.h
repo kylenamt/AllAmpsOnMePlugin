@@ -23,7 +23,7 @@
 
 #include <vector>
 
-namespace aaom
+namespace mercury
 {
 
 // Minimal iterative radix-2 complex FFT over split real/imaginary arrays.
@@ -91,4 +91,4 @@ private:
     std::vector<float> accRe_, accIm_;         // numBins_
 };
 
-} // namespace aaom
+} // namespace mercury

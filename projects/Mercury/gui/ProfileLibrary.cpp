@@ -1,9 +1,9 @@
 #include "ProfileLibrary.h"
 #include "Palette.h"
 
-#include "AAOMProcessor.h"
+#include "MercuryProcessor.h"
 
-namespace aaom
+namespace mercury
 {
 
 namespace
@@ -37,7 +37,7 @@ juce::String labelFor(int index)
 }
 } // namespace
 
-ProfileLibrary::ProfileLibrary(AAOMProcessor& processor)
+ProfileLibrary::ProfileLibrary(MercuryProcessor& processor)
 : proc_(processor)
 {
     using namespace palette;
@@ -299,4 +299,4 @@ void ProfileLibrary::paint(juce::Graphics& g)
     g.drawRect(d, 1.0f);
 }
 
-} // namespace aaom
+} // namespace mercury

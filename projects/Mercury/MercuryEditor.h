@@ -5,26 +5,26 @@
 
 #include <ParameterComponents.h>
 
-#include "gui/AAOMLookAndFeel.h"
+#include "gui/MercuryLookAndFeel.h"
 #include "gui/AmpSlotComponent.h"
 #include "gui/LcdReadout.h"
 #include "gui/MorphPad.h"
 #include "gui/ProfileLibrary.h"
 
-namespace aaom
+namespace mercury
 {
 
-class AAOMProcessor;
+class MercuryProcessor;
 
 // "Morph field" editor: dark cyan/graphite panel, a color-mosaic morph pad
 // with an adjustable extrapolation RANGE, 4 corner cards, a 6-knob tone-stack
 // row, and a CAB IR strip. Ported from the design handoff in
 // .claude/design_handoff_morph_pad.
-class AAOMEditor : public juce::AudioProcessorEditor, private juce::Timer
+class MercuryEditor : public juce::AudioProcessorEditor, private juce::Timer
 {
 public:
-    explicit AAOMEditor(AAOMProcessor& processor);
-    ~AAOMEditor() override;
+    explicit MercuryEditor(MercuryProcessor& processor);
+    ~MercuryEditor() override;
 
     void paint(juce::Graphics&) override;
     void resized() override;
@@ -61,9 +61,9 @@ private:
     void refreshCabChip();
     void updateCabText(); // text/colour only; called from refreshCabChip() and on cabOn changes
 
-    AAOMProcessor& proc_;
+    MercuryProcessor& proc_;
 
-    AAOMLookAndFeel lookAndFeel_;
+    MercuryLookAndFeel lookAndFeel_;
     juce::TooltipWindow tooltipWindow_{this};
 
     MorphPad pad_;
@@ -117,7 +117,7 @@ private:
     // Kept alive for the duration of the async native file dialog.
     std::unique_ptr<juce::FileChooser> chooser_;
 
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(AAOMEditor)
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MercuryEditor)
 };
 
-} // namespace aaom
+} // namespace mercury

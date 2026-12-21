@@ -10,7 +10,7 @@
 #include <cstring>
 #include <stdexcept>
 
-namespace aaom
+namespace mercury
 {
 
 using json = nlohmann::json;
@@ -418,4 +418,4 @@ void MorphModel::process(NAM_SAMPLE* in, NAM_SAMPLE* out, int numFrames)
     dsp_->process(inPtrs, outPtrs, numFrames);
 }
 
-} // namespace aaom
+} // namespace mercury

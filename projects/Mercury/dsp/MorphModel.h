@@ -1,6 +1,6 @@
 #pragma once
 
-// MorphModel — the AllAmpsOnMe embedding-morph engine, JUCE-free.
+// MorphModel — the Mercury embedding-morph engine, JUCE-free.
 //
 // Responsibilities:
 //   * Parse an "aaom bundle" (JSON, see .claude/PLAN.md "File formats") into the
@@ -47,7 +47,7 @@
 
 namespace nam { namespace wavenet { class WaveNet; } }
 
-namespace aaom
+namespace mercury
 {
 
 // Which conditioning architecture the bundle was trained with. Both fold to
@@ -194,4 +194,4 @@ private:
     mutable std::vector<float> deltaScratch_; // [maxDeltaOut_] -- Delta
 };
 
-} // namespace aaom
+} // namespace mercury

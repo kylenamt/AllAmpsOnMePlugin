@@ -3,7 +3,7 @@
 
 #include <cmath>
 
-namespace aaom
+namespace mercury
 {
 
 namespace
@@ -305,4 +305,4 @@ void MorphPad::mouseDrag(const juce::MouseEvent& e)
     handleMouse(e);
 }
 
-} // namespace aaom
+} // namespace mercury

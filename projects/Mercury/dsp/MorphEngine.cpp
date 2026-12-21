@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace aaom
+namespace mercury
 {
 namespace
 {
@@ -451,4 +451,4 @@ void MorphEngine::processBlock(NAM_SAMPLE* in, NAM_SAMPLE* out, int numFrames)
     model_->process(in, out, numFrames);
 }
 
-} // namespace aaom
+} // namespace mercury

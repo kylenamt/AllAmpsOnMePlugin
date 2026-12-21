@@ -6,7 +6,7 @@ plugin before a real one is exported from the AllAmpsOnMe training repo
 The weights are random, so this produces noise, not a real amp — its only jobs
 are (1) let the plugin link its embedded binary data and (2) let the standalone
 self-test exercise the fold + NAM weight-order path end to end. The tensor layout,
-shapes and field names match projects/AAOM/dsp/MorphModel.cpp exactly; swap this
+shapes and field names match projects/Mercury/dsp/MorphModel.cpp exactly; swap this
 file for the exporter's output once available (keep the field names in sync).
 
 Usage:  python3 tools/make_bundle.py [out.json] [--channels 8] [--embed 128] [--seed 0]
@@ -94,7 +94,7 @@ def make_bundle(channels, embed, seed):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("out", nargs="?", default="projects/AAOM/assets/bundle.json")
+    ap.add_argument("out", nargs="?", default="projects/Mercury/assets/bundle.json")
     ap.add_argument("--channels", type=int, default=8)
     ap.add_argument("--embed", type=int, default=128)
     ap.add_argument("--seed", type=int, default=0)

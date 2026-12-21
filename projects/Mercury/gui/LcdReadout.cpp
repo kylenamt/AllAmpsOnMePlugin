@@ -1,7 +1,7 @@
 #include "LcdReadout.h"
 #include "Palette.h"
 
-namespace aaom
+namespace mercury
 {
 
 LcdReadout::LcdReadout()
@@ -51,4 +51,4 @@ void LcdReadout::paint(juce::Graphics& g)
     g.drawText(text_, textArea, juce::Justification::centredLeft);
 }
 
-} // namespace aaom
+} // namespace mercury

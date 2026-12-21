@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 
-namespace aaom
+namespace mercury
 {
 
 // Decode a standard base64 string (RFC 4648, '+'/'/', optional '=' padding,
@@ -69,4 +69,4 @@ inline std::vector<float> base64DecodeFloat32(const std::string& in)
     return out;
 }
 
-} // namespace aaom
+} // namespace mercury

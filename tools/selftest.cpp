@@ -1,4 +1,4 @@
-// Standalone self-test for the AllAmpsOnMe morph engine (no JUCE).
+// Standalone self-test for the Mercury morph engine (no JUCE).
 //
 // Verifies the M2-critical path end to end:
 //   * bundle parse -> architecture matches the A2 schedule
@@ -227,13 +227,13 @@ struct TinyDelta
 
 int main(int argc, char** argv)
 {
-    const std::string bundlePath = argc > 1 ? argv[1] : "projects/AAOM/assets/bundle.json";
-    std::printf("AAOM self-test, bundle = %s\n", bundlePath.c_str());
+    const std::string bundlePath = argc > 1 ? argv[1] : "projects/Mercury/assets/bundle.json";
+    std::printf("Mercury self-test, bundle = %s\n", bundlePath.c_str());
 
-    std::unique_ptr<aaom::MorphModel> model;
+    std::unique_ptr<mercury::MorphModel> model;
     try
     {
-        model = aaom::MorphModel::fromBundleJson(readFile(bundlePath));
+        model = mercury::MorphModel::fromBundleJson(readFile(bundlePath));
     }
     catch (const std::exception& e)
     {
@@ -359,8 +359,8 @@ int main(int argc, char** argv)
         for (unsigned i = 0; i < 4; ++i)
             corners.push_back(perturbEmbedding(base, 10u + i, 0.1f));
 
-        aaom::MorphEngine engine;
-        engine.setModel(aaom::MorphModel::fromBundleJson(readFile(bundlePath)));
+        mercury::MorphEngine engine;
+        engine.setModel(mercury::MorphModel::fromBundleJson(readFile(bundlePath)));
         for (int i = 0; i < 4; ++i)
             engine.setCorner(i, corners[static_cast<std::size_t>(i)]);
         engine.setSmoothingTimeMs(30.0f);
@@ -399,8 +399,8 @@ int main(int argc, char** argv)
         // -- and it is what makes the delta arch cost the same here as FiLM.
         {
             const float bx = 0.3f, by = 0.8f;
-            aaom::MorphEngine eng2;
-            eng2.setModel(aaom::MorphModel::fromBundleJson(readFile(bundlePath)));
+            mercury::MorphEngine eng2;
+            eng2.setModel(mercury::MorphModel::fromBundleJson(readFile(bundlePath)));
             for (int i = 0; i < 4; ++i)
                 eng2.setCorner(i, corners[static_cast<std::size_t>(i)]);
             eng2.setMorph(bx, by);
@@ -412,7 +412,7 @@ int main(int argc, char** argv)
                 for (std::size_t t = 0; t < eBlend.size(); ++t)
                     eBlend[t] += bw[i] * corners[static_cast<std::size_t>(i)][t];
 
-            auto ref = aaom::MorphModel::fromBundleJson(readFile(bundlePath));
+            auto ref = mercury::MorphModel::fromBundleJson(readFile(bundlePath));
             ref->buildDsp(eBlend, sr, block);
 
             std::vector<NAM_SAMPLE> aEng(total), aRef(total);
@@ -446,17 +446,17 @@ int main(int argc, char** argv)
         std::printf("DeltaWaveNet:\n");
         const TinyDelta td;
 
-        std::unique_ptr<aaom::MorphModel> dm;
+        std::unique_ptr<mercury::MorphModel> dm;
         try
         {
-            dm = aaom::MorphModel::fromBundleJson(td.json());
+            dm = mercury::MorphModel::fromBundleJson(td.json());
         }
         catch (const std::exception& e)
         {
             std::printf("  [FAIL] delta bundle parse threw: %s\n", e.what());
             return 1;
         }
-        check(dm->archType() == aaom::ArchType::Delta, "arch.type delta_wavenet_a2 -> ArchType::Delta");
+        check(dm->archType() == mercury::ArchType::Delta, "arch.type delta_wavenet_a2 -> ArchType::Delta");
         check(dm->deltaRank() == TinyDelta::R, "delta_rank parsed");
         check(dm->channels() == TinyDelta::C && dm->numLayers() == 2, "delta arch dims parsed");
 
@@ -525,7 +525,7 @@ int main(int argc, char** argv)
         auto rejects = [](const std::string& text) {
             try
             {
-                aaom::MorphModel::fromBundleJson(text);
+                mercury::MorphModel::fromBundleJson(text);
             }
             catch (const std::exception&)
             {
@@ -543,7 +543,7 @@ int main(int argc, char** argv)
         std::printf("Resampler48k:\n");
         for (double hostRate : {44100.0, 48000.0, 88200.0, 96000.0})
         {
-            aaom::Resampler48k rs;
+            mercury::Resampler48k rs;
             const int hb = 512;
             rs.prepare(hostRate, hb);
 
@@ -632,7 +632,7 @@ int main(int argc, char** argv)
                 want[static_cast<std::size_t>(n)] = static_cast<float>(acc);
             }
 
-            aaom::FftConvolver conv;
+            mercury::FftConvolver conv;
             conv.setImpulseResponse(h.data(), irLen);
 
             // Processed in place, which is how the plugin calls it.
@@ -662,7 +662,7 @@ int main(int argc, char** argv)
         {
             std::vector<float> h(2000, 0.0f);
             h[0] = 1.0f;
-            aaom::FftConvolver conv;
+            mercury::FftConvolver conv;
             conv.setImpulseResponse(h.data(), static_cast<int>(h.size()));
 
             std::vector<float> y(static_cast<std::size_t>(total), 0.0f);

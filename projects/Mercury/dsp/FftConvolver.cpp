@@ -8,7 +8,7 @@
 #define M_PI 3.14159265358979323846
 #endif
 
-namespace aaom
+namespace mercury
 {
 
 namespace
@@ -303,4 +303,4 @@ void FftConvolver::runFftStep()
     std::copy(hist_.begin() + partition_, hist_.end(), hist_.begin());
 }
 
-} // namespace aaom
+} // namespace mercury

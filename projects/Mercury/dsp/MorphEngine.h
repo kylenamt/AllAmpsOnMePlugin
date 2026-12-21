@@ -59,7 +59,7 @@
 #include "CornerFifo.h"
 #include "MorphModel.h"
 
-namespace aaom
+namespace mercury
 {
 
 class MorphEngine
@@ -174,4 +174,4 @@ private:
     bool prepared_ = false;
 };
 
-} // namespace aaom
+} // namespace mercury

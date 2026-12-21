@@ -4,7 +4,7 @@
 
 #include <juce_graphics/juce_graphics.h>
 
-namespace aaom::palette
+namespace mercury::palette
 {
 
 // "Morph field" design tokens, ported from the design handoff
@@ -75,4 +75,4 @@ inline const juce::Colour negativeBarBottom{0xffa85d4d};
 // Modal scrim.
 inline const juce::Colour scrim{0xb8060809};
 
-} // namespace aaom::palette
+} // namespace mercury::palette

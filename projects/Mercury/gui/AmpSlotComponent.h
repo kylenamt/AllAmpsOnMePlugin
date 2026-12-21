@@ -4,7 +4,7 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
-namespace aaom
+namespace mercury
 {
 
 // One corner card in the right-hand column: corner tag (TL/TR/BL/BR), ⌕
@@ -48,4 +48,4 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(AmpSlotComponent)
 };
 
-} // namespace aaom
+} // namespace mercury

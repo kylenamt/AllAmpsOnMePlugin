@@ -13,7 +13,7 @@
 #include <utility>
 #include <vector>
 
-namespace aaom
+namespace mercury
 {
 
 // Single-direction streaming cubic resampler with an internal reservoir.
@@ -176,4 +176,4 @@ private:
     StreamResampler down_;
 };
 
-} // namespace aaom
+} // namespace mercury

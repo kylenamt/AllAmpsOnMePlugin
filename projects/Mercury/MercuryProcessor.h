@@ -12,7 +12,7 @@
 #include "dsp/MorphEngine.h"
 #include "dsp/Resampler.h"
 
-namespace aaom
+namespace mercury
 {
 
 // Parameter IDs (shared with the editor).
@@ -55,11 +55,11 @@ enum class PasteResult
     RejectedRunMismatch // run sha8 differs and override not granted
 };
 
-class AAOMProcessor : public mrta::BaseProcessor
+class MercuryProcessor : public mrta::BaseProcessor
 {
 public:
-    AAOMProcessor();
-    ~AAOMProcessor() override;
+    MercuryProcessor();
+    ~MercuryProcessor() override;
 
     void prepare(double sampleRate, int maxBufferSize) override;
     void process(juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
@@ -250,7 +250,7 @@ private:
     // so its delay lines are stale and get zeroed on the way back in.
     bool cabWasOn_ = true;
 
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(AAOMProcessor)
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MercuryProcessor)
 };
 
-} // namespace aaom
+} // namespace mercury

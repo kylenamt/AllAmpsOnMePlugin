@@ -1,8 +1,8 @@
-# AllAmpsOnMe Morph (`amp_morph`)
+# Mercury (`mercury`)
 
-![AllAmpsOnMe Morph plugin preview](./assets/image.png)
+![Mercury plugin preview](./assets/image.png)
 
-AllAmpsOnMe Morph is a VST3 / AU / Standalone amp plugin that morphs between
+Mercury is a VST3 / AU / Standalone amp plugin that morphs between
 four amp or pedal captures in real time on a 2D XY pad.
 
 ## Highlights
@@ -17,7 +17,7 @@ four amp or pedal captures in real time on a 2D XY pad.
 
 ```sh
 cmake -S . -B build
-cmake --build build --target amp_morph_VST3
+cmake --build build --target mercury_VST3
 ```
 
 ## How it works
@@ -27,4 +27,4 @@ cmake --build build --target amp_morph_VST3
 
 
 For the full design and implementation notes, see
-[projects/AAOM/README.md](projects/AAOM/README.md).
+[projects/Mercury/README.md](projects/Mercury/README.md).

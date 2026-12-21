@@ -1,10 +1,10 @@
-#include "AAOMLookAndFeel.h"
+#include "MercuryLookAndFeel.h"
 #include "Palette.h"
 
-namespace aaom
+namespace mercury
 {
 
-AAOMLookAndFeel::AAOMLookAndFeel()
+MercuryLookAndFeel::MercuryLookAndFeel()
 {
     using namespace palette;
 
@@ -41,7 +41,7 @@ AAOMLookAndFeel::AAOMLookAndFeel()
     setColour(juce::TextEditor::highlightColourId, cyan.withAlpha(0.4f));
 }
 
-void AAOMLookAndFeel::drawRotarySlider(juce::Graphics& g, int x, int y, int width, int height, float sliderPos,
+void MercuryLookAndFeel::drawRotarySlider(juce::Graphics& g, int x, int y, int width, int height, float sliderPos,
                                        float rotaryStartAngle, float rotaryEndAngle, juce::Slider& slider)
 {
     using namespace palette;
@@ -98,7 +98,7 @@ void AAOMLookAndFeel::drawRotarySlider(juce::Graphics& g, int x, int y, int widt
     g.fillEllipse(juce::Rectangle<float>(dotR * 2.0f, dotR * 2.0f).withCentre(pointerPos));
 }
 
-void AAOMLookAndFeel::drawLinearSlider(juce::Graphics& g, int x, int y, int width, int height, float sliderPos,
+void MercuryLookAndFeel::drawLinearSlider(juce::Graphics& g, int x, int y, int width, int height, float sliderPos,
                                        float minSliderPos, float maxSliderPos, const juce::Slider::SliderStyle style,
                                        juce::Slider& slider)
 {
@@ -148,7 +148,7 @@ bool isPillSwitch(const juce::Button& button)
 }
 } // namespace
 
-void AAOMLookAndFeel::drawButtonBackground(juce::Graphics& g, juce::Button& button, const juce::Colour&,
+void MercuryLookAndFeel::drawButtonBackground(juce::Graphics& g, juce::Button& button, const juce::Colour&,
                                            bool isHighlighted, bool isDown)
 {
     using namespace palette;
@@ -183,7 +183,7 @@ void AAOMLookAndFeel::drawButtonBackground(juce::Graphics& g, juce::Button& butt
     g.drawRect(bounds, 1.0f);
 }
 
-void AAOMLookAndFeel::drawButtonText(juce::Graphics& g, juce::TextButton& button, bool, bool)
+void MercuryLookAndFeel::drawButtonText(juce::Graphics& g, juce::TextButton& button, bool, bool)
 {
     if (isPillSwitch(button))
         return; // pill switch carries no label
@@ -196,16 +196,16 @@ void AAOMLookAndFeel::drawButtonText(juce::Graphics& g, juce::TextButton& button
     g.drawText(button.getButtonText(), bounds, juce::Justification::centred);
 }
 
-void AAOMLookAndFeel::fillTextEditorBackground(juce::Graphics& g, int width, int height, juce::TextEditor&)
+void MercuryLookAndFeel::fillTextEditorBackground(juce::Graphics& g, int width, int height, juce::TextEditor&)
 {
     g.setColour(palette::recessDeep);
     g.fillRect(0, 0, width, height);
 }
 
-void AAOMLookAndFeel::drawTextEditorOutline(juce::Graphics&, int, int, juce::TextEditor&)
+void MercuryLookAndFeel::drawTextEditorOutline(juce::Graphics&, int, int, juce::TextEditor&)
 {
     // No visible outline in the new design -- the recessed fill alone reads
     // as the field boundary.
 }
 
-} // namespace aaom
+} // namespace mercury
