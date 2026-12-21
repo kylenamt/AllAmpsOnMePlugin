@@ -121,6 +121,32 @@ hard-rejects an `embedding_dim` mismatch and warns (with a "Load anyway"
 override) if the profile's `run` sha8 differs from the loaded model. Corner
 profiles and the dot position persist in the plugin state.
 
+### Core knobs
+
+A model can ship a knobs file (`assets/<model>/<run>_knobs.json`, listed in
+`CMakeLists.txt` and in that model's `kBuiltInModels` entry). Today only
+`delta_a2_v2` has one. Its four core knobs, **Drive**, **Bass**, **Mid** and
+**Treble** (host names "Core Drive", "Core Bass", ...), move the blended
+embedding instead of filtering the output, so the amp model itself changes:
+more bass also changes how the amp distorts. Range -6..+6, where one step is
+*about* 1 dB of that quality. All at 0 leaves the sound untouched.
+
+Order in the engine: blend the corners (linear or SLERP), then the knobs
+(`dsp/Knobs.h`), then fold. While any knob is off 0 the engine refolds on
+every change, like SLERP, instead of blending pre-folded corners.
+
+Only one tone stage is applied at a time, chosen by the automatable
+**Tone Stage** parameter (`ToneCore`): **EQ** (the post-model Bass / Mid /
+Treble / Presence filters) or **Core**. The stage not in use is held flat, and
+each keeps its own knob settings for when it is switched back. In the editor a
+model with core knobs gets an **EQ / CORE** switch in the knob row, which also
+swaps the four tone slots to show the stage in use. A model without core knobs
+has no switch and always uses the EQ.
+
+A knobs file only fits the exact run it was made on; a mismatched one is
+skipped with a warning and the model still loads. Making directions for a new
+run is done in the training repo (`scripts/quality_knobs.py`).
+
 ## Cabinet IR
 
 The **CAB** strip under the morph pad loads an impulse response (WAV or AIFF)

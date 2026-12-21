@@ -36,6 +36,8 @@ struct BuiltInModel
     int bundleSize;
     const char* profilesData;
     int profilesSize;
+    const char* knobsData = nullptr; // optional; made for this exact run
+    int knobsSize = 0;
 };
 
 const BuiltInModel kBuiltInModels[] = {
@@ -57,7 +59,8 @@ const BuiltInModel kBuiltInModels[] = {
     // for this run in the editor.
     {"delta_a2_v2", "Delta A2 Tanh 512 v2", BinaryData::delta_a2_tanh_r32_512_v2_bundle_json,
      BinaryData::delta_a2_tanh_r32_512_v2_bundle_jsonSize, BinaryData::delta_a2_tanh_r32_512_v2_profiles_json,
-     BinaryData::delta_a2_tanh_r32_512_v2_profiles_jsonSize},
+     BinaryData::delta_a2_tanh_r32_512_v2_profiles_jsonSize, BinaryData::delta_a2_tanh_r32_512_v2_knobs_json,
+     BinaryData::delta_a2_tanh_r32_512_v2_knobs_jsonSize},
 };
 
 constexpr int kNumBuiltInModels = static_cast<int>(std::size(kBuiltInModels));
@@ -256,6 +259,12 @@ static std::vector<mrta::ParameterInfo> makeParameters()
         // normalised. Defaults on so a normalised model morphs the way it was
         // trained the first time it's loaded, with no extra step.
         {pid::morphSlerp, "Slerp", "Linear", "Spherical", true},
+        // Core knobs; one unit is about 1 dB of that quality.
+        {pid::coreDrive, "Core Drive", "", 0.0f, -6.0f, 6.0f, 0.1f, 1.0f},
+        {pid::coreBass, "Core Bass", "", 0.0f, -6.0f, 6.0f, 0.1f, 1.0f},
+        {pid::coreMid, "Core Mid", "", 0.0f, -6.0f, 6.0f, 0.1f, 1.0f},
+        {pid::coreTreble, "Core Treble", "", 0.0f, -6.0f, 6.0f, 0.1f, 1.0f},
+        {pid::toneCore, "Tone Stage", "EQ", "Core", false},
         // EQ: post-model tone stack, see ParametricEqualizer eq_ in MercuryProcessor.
         // Detented in 1 dB steps (25 positions over the +/-12 dB range) so the
         // faders click into place like a hardware tone stack rather than sweeping
@@ -296,6 +305,19 @@ MercuryProcessor::MercuryProcessor()
     registerParameterCallback(pid::morphSmooth, [this](float v, bool) { engine_.setSmoothingTimeMs(v); });
     registerParameterCallback(pid::morphSlerp, [this](float v, bool) { engine_.setUseSlerp(v > 0.5f); });
 
+    // Core knobs: stored, and passed on only while the core stage is applied.
+    const std::array<juce::String, kNumCoreKnobs> coreIds{pid::coreDrive, pid::coreBass, pid::coreMid,
+                                                          pid::coreTreble};
+    for (int k = 0; k < kNumCoreKnobs; ++k)
+        registerParameterCallback(coreIds[static_cast<std::size_t>(k)], [this, k](float v, bool) {
+            coreAmounts_[static_cast<std::size_t>(k)] = v;
+            engine_.setKnobAmount(k, coreApplied() ? v : 0.0f);
+        });
+    registerParameterCallback(pid::toneCore, [this](float v, bool) {
+        toneCore_ = v > 0.5f;
+        applyToneStage();
+    });
+
     // Fixed tone-stack shape (classic amp-style bands); only gain is
     // automatable per band, matching the EqBass/Mid/Treble/Presence knobs.
     eq_.setBandType(EqBass, DSP::ParametricEqualizer::LowShelf);
@@ -308,10 +330,14 @@ MercuryProcessor::MercuryProcessor()
     eq_.setBandType(EqPresence, DSP::ParametricEqualizer::HighShelf);
     eq_.setBandFrequency(EqPresence, 6500.0f);
 
-    registerParameterCallback(pid::eqBass, [this](float v, bool) { eq_.setBandGain(EqBass, v); });
-    registerParameterCallback(pid::eqMid, [this](float v, bool) { eq_.setBandGain(EqMid, v); });
-    registerParameterCallback(pid::eqTreble, [this](float v, bool) { eq_.setBandGain(EqTreble, v); });
-    registerParameterCallback(pid::eqPresence, [this](float v, bool) { eq_.setBandGain(EqPresence, v); });
+    // EQ bands: stored, and passed on only while the EQ stage is applied.
+    const std::array<std::pair<juce::String, EqBand>, EqNumBands> eqIds{
+        {{pid::eqBass, EqBass}, {pid::eqMid, EqMid}, {pid::eqTreble, EqTreble}, {pid::eqPresence, EqPresence}}};
+    for (const auto& [id, band] : eqIds)
+        registerParameterCallback(id, [this, band = band](float v, bool) {
+            eqGainsDb_[band] = v;
+            eq_.setBandGain(band, coreApplied() ? 0.0f : v);
+        });
 
     registerParameterCallback(pid::cabOn, [this](float v, bool) { cabOn_.store(v > 0.5f); });
 
@@ -401,6 +427,27 @@ bool MercuryProcessor::applyBundle(const juce::String& jsonText, const juce::Fil
         return false;
     }
 
+    // Core knobs are optional: a knobs file that does not fit this model only
+    // costs the knobs, never the model itself.
+    std::optional<Knobs> knobs;
+    juce::String knobsWarning;
+    if (source == juce::File{} && builtInIndex >= 0 && kBuiltInModels[builtInIndex].knobsData != nullptr)
+    {
+        const BuiltInModel& m = kBuiltInModels[builtInIndex];
+        try
+        {
+            knobs = Knobs::fromJson(std::string(m.knobsData, static_cast<std::size_t>(m.knobsSize)),
+                                    parsed->embeddingDim(), parsed->runSha8());
+            if (knobs->count() > MorphEngine::kMaxKnobs)
+                throw std::runtime_error("too many knobs");
+        }
+        catch (const std::exception& e)
+        {
+            knobs.reset();
+            knobsWarning = juce::String("Core knobs unavailable: ") + e.what();
+        }
+    }
+
     // Everything that can be computed against the parsed-but-not-yet-live model
     // is done here, outside the suspended window: parsing the catalogue is the
     // most expensive step of a swap, and resolving the corners needs it. This
@@ -431,6 +478,9 @@ bool MercuryProcessor::applyBundle(const juce::String& jsonText, const juce::Fil
     {
         const juce::ScopedLock sl(getCallbackLock());
         engine_.setModel(std::move(parsed));
+        if (knobs)
+            engine_.setKnobs(std::move(*knobs));
+        applyToneStage(); // whether the core stage can apply depends on the model
         modelFile_ = source;
         // Only meaningful when source is empty; keeps a stale index from making
         // a disk-loaded model look like a built-in.
@@ -446,10 +496,21 @@ bool MercuryProcessor::applyBundle(const juce::String& jsonText, const juce::Fil
     modelWarning_ = lostCorners > 0
                         ? juce::String(lostCorners) + " corner profile(s) have no equivalent in this model."
                         : juce::String{};
+    if (knobsWarning.isNotEmpty())
+        modelWarning_ = modelWarning_.isEmpty() ? knobsWarning : modelWarning_ + "\n" + knobsWarning;
 
     modelGen_.fetch_add(1);
     message = "Loaded.";
     return true;
+}
+
+void MercuryProcessor::applyToneStage()
+{
+    const bool core = coreApplied();
+    for (unsigned int b = 0; b < EqNumBands; ++b)
+        eq_.setBandGain(b, core ? 0.0f : eqGainsDb_[b]);
+    for (int k = 0; k < kNumCoreKnobs; ++k)
+        engine_.setKnobAmount(k, core ? coreAmounts_[static_cast<std::size_t>(k)] : 0.0f);
 }
 
 void MercuryProcessor::rebuildEngine()

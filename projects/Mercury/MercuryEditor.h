@@ -17,8 +17,8 @@ namespace mercury
 class MercuryProcessor;
 
 // "Morph field" editor: dark cyan/graphite panel, a color-mosaic morph pad
-// with an adjustable extrapolation RANGE, 4 corner cards, a 6-knob tone-stack
-// row, and a CAB IR strip. Ported from the design handoff in
+// with an adjustable extrapolation RANGE, 4 corner cards, a knob row (EQ or
+// core knobs, see updateToneView()), and a CAB IR strip. Ported from the design handoff in
 // .claude/design_handoff_morph_pad.
 class MercuryEditor : public juce::AudioProcessorEditor, private juce::Timer
 {
@@ -83,7 +83,12 @@ private:
     mrta::ParameterButton slerpToggle_;
     juce::Label slerpLabel_;
 
-    // Knob row: Input, Bass, Mid, Treble, Presence | divider | Output.
+    // Knob row: Input, four tone knobs | EQ/CORE switch | Output. The switch
+    // (pid::toneCore) picks which tone stage is applied, and the four tone
+    // slots show that stage: the EQ (Bass, Mid, Treble, Presence: filters after
+    // the model) or the core knobs (Drive, Bass, Mid, Treble: move the model's
+    // embedding, so the amp itself changes). The switch only exists for a model
+    // that ships core knobs; any other model always uses the EQ.
     mrta::ParameterSlider inputGain_;
     mrta::ParameterSlider eqBass_;
     mrta::ParameterSlider eqMid_;
@@ -92,6 +97,18 @@ private:
     mrta::ParameterSlider outputGain_;
     std::array<juce::Label, 6> knobLabels_;
     std::array<juce::Label, 6> knobValues_;
+
+    mrta::ParameterSlider coreDrive_;
+    mrta::ParameterSlider coreBass_;
+    mrta::ParameterSlider coreMid_;
+    mrta::ParameterSlider coreTreble_;
+    std::array<juce::Label, 4> coreLabels_;
+    std::array<juce::Label, 4> coreValues_;
+
+    mrta::ParameterButton toneSwitch_;
+    juce::Label toneEqLabel_, toneCoreLabel_;
+    void updateToneView(); // shows the EQ or core knobs and the switch, per model + switch state
+    bool lastToneCore_ = false;
 
     // CAB IR bar: engraved label, clickable IR name (opens the load menu),
     // on/off switch.
@@ -106,7 +123,8 @@ private:
     juce::Rectangle<float> helpBounds_;
     juce::Rectangle<float> controlsBlockBounds_;
     juce::Rectangle<float> knobRowBounds_;
-    float knobDividerX_ = 0.0f;
+    float knobDividerX_ = 0.0f;                    // no switch: one divider, Output side
+    float toneSwitchLeftX_ = 0.0f, toneSwitchRightX_ = 0.0f; // switch shown: dividers either side
     juce::Rectangle<float> cabBarBounds_;
     float cabDividerX_ = 0.0f;
 

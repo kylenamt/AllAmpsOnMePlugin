@@ -28,6 +28,15 @@ static const juce::String morphSmooth{"MorphSmooth"};
 // whose embeddings are normalised (MorphModel::embeddingsNormalized()); the
 // editor hides the control and MorphEngine ignores the setting otherwise.
 static const juce::String morphSlerp{"MorphSlerp"};
+// Core knobs: move the model's embedding, so the amp model itself changes.
+// Order matches knobs.json. Only for a model that ships a knobs file.
+static const juce::String coreDrive{"CoreDrive"};
+static const juce::String coreBass{"CoreBass"};
+static const juce::String coreMid{"CoreMid"};
+static const juce::String coreTreble{"CoreTreble"};
+// Which tone stage is applied: off = EQ (filters after the model), on = Core
+// knobs. Only one is ever applied; for a model without core knobs the EQ is.
+static const juce::String toneCore{"ToneCore"};
 static const juce::String eqBass{"EqBass"};
 static const juce::String eqMid{"EqMid"};
 static const juce::String eqTreble{"EqTreble"};
@@ -234,6 +243,17 @@ private:
         EqNumBands
     };
     DSP::ParametricEqualizer eq_{EqNumBands, 1};
+
+    // EQ vs Core: exactly one tone stage is applied (pid::toneCore). The values
+    // last set on each knob are kept here so switching stage restores them;
+    // the inactive stage is held flat (EQ gains 0 dB / core amounts 0).
+    // Audio thread, plus applyBundle() while processing is suspended.
+    static constexpr int kNumCoreKnobs = 4;
+    std::array<float, EqNumBands> eqGainsDb_{};
+    std::array<float, kNumCoreKnobs> coreAmounts_{};
+    bool toneCore_ = false;
+    bool coreApplied() const { return toneCore_ && engine_.hasKnobs(); }
+    void applyToneStage(); // pushes the stored values for whichever stage is applied
 
     // Cabinet IR, convolved after the tone stack. irSource_ is the file's own
     // samples (channel 0) at irSourceRate_; cab_ holds the host-rate version.

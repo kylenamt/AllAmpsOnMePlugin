@@ -48,8 +48,13 @@ MercuryEditor::MercuryEditor(MercuryProcessor& processor)
 , eqTreble_(pid::eqTreble, processor.getParameterManager().getAPVTS())
 , eqPresence_(pid::eqPresence, processor.getParameterManager().getAPVTS())
 , outputGain_(pid::outputGain, processor.getParameterManager().getAPVTS())
+, coreDrive_(pid::coreDrive, processor.getParameterManager().getAPVTS())
+, coreBass_(pid::coreBass, processor.getParameterManager().getAPVTS())
+, coreMid_(pid::coreMid, processor.getParameterManager().getAPVTS())
+, coreTreble_(pid::coreTreble, processor.getParameterManager().getAPVTS())
 , slerpToggle_(pid::morphSlerp, processor.getParameterManager().getAPVTS())
 , cabToggle_(pid::cabOn, processor.getParameterManager().getAPVTS())
+, toneSwitch_(pid::toneCore, processor.getParameterManager().getAPVTS())
 {
     setLookAndFeel(&lookAndFeel_);
     using namespace palette;
@@ -140,40 +145,69 @@ MercuryEditor::MercuryEditor(MercuryProcessor& processor)
     static const char* const kKnobLabels[6] = {"Input", "Bass", "Mid", "Treble", "Presence", "Output"};
     static const int kKnobDecimals[6] = {1, 1, 1, 1, 1, 1};
     static const char* const kKnobUnits[6] = {" dB", "", "", "", "", " dB"};
-    const std::array<mrta::ParameterSlider*, 6> knobs{
-        {&inputGain_, &eqBass_, &eqMid_, &eqTreble_, &eqPresence_, &outputGain_}};
-    for (std::size_t i = 0; i < knobs.size(); ++i)
-    {
-        auto* knob = knobs[i];
-        knob->setSliderStyle(juce::Slider::RotaryVerticalDrag);
-        knob->setTextBoxStyle(juce::Slider::NoTextBox, true, 0, 0);
+    auto setUpKnob = [this](mrta::ParameterSlider& knob, juce::Label& label, juce::Label& value,
+                            const juce::String& text, int decimals, const juce::String& unit) {
+        knob.setSliderStyle(juce::Slider::RotaryVerticalDrag);
+        knob.setTextBoxStyle(juce::Slider::NoTextBox, true, 0, 0);
         // JUCE's own default sweep (7 o'clock..5 o'clock, 288deg) is close but
         // not identical to the design's exact conic-gradient geometry; pin it
         // to -135deg..+135deg (270deg) so the ring/pointer match the spec.
-        knob->setRotaryParameters(-juce::MathConstants<float>::pi * 0.75f, juce::MathConstants<float>::pi * 0.75f,
-                                  true);
-        addAndMakeVisible(*knob);
+        knob.setRotaryParameters(-juce::MathConstants<float>::pi * 0.75f, juce::MathConstants<float>::pi * 0.75f,
+                                 true);
+        addAndMakeVisible(knob);
 
-        knobLabels_[i].setText(kKnobLabels[i], juce::dontSendNotification);
-        knobLabels_[i].setFont(juce::Font(10.0f, juce::Font::plain).withExtraKerningFactor(0.06f));
-        knobLabels_[i].setColour(juce::Label::textColourId, textLabel);
-        knobLabels_[i].setJustificationType(juce::Justification::centred);
-        addAndMakeVisible(knobLabels_[i]);
+        label.setText(text, juce::dontSendNotification);
+        label.setFont(juce::Font(10.0f, juce::Font::plain).withExtraKerningFactor(0.06f));
+        label.setColour(juce::Label::textColourId, palette::textLabel);
+        label.setJustificationType(juce::Justification::centred);
+        addAndMakeVisible(label);
 
-        knobValues_[i].setFont(juce::Font(juce::Font::getDefaultMonospacedFontName(), 11.5f, juce::Font::plain));
-        knobValues_[i].setColour(juce::Label::textColourId, textValue);
-        knobValues_[i].setJustificationType(juce::Justification::centred);
-        addAndMakeVisible(knobValues_[i]);
+        value.setFont(juce::Font(juce::Font::getDefaultMonospacedFontName(), 11.5f, juce::Font::plain));
+        value.setColour(juce::Label::textColourId, palette::textValue);
+        value.setJustificationType(juce::Justification::centred);
+        addAndMakeVisible(value);
 
-        const int decimals = kKnobDecimals[i];
-        const juce::String unit = kKnobUnits[i];
-        auto& valueLabel = knobValues_[i];
-        knob->onValueChange = [knob, &valueLabel, decimals, unit] {
-            valueLabel.setText(formatSigned(static_cast<float>(knob->getValue()), decimals, unit),
-                               juce::dontSendNotification);
+        auto* k = &knob;
+        auto* v = &value;
+        knob.onValueChange = [k, v, decimals, unit] {
+            v->setText(formatSigned(static_cast<float>(k->getValue()), decimals, unit), juce::dontSendNotification);
         };
-        knob->onValueChange();
+        knob.onValueChange();
+    };
+
+    const std::array<mrta::ParameterSlider*, 6> knobs{
+        {&inputGain_, &eqBass_, &eqMid_, &eqTreble_, &eqPresence_, &outputGain_}};
+    for (std::size_t i = 0; i < knobs.size(); ++i)
+        setUpKnob(*knobs[i], knobLabels_[i], knobValues_[i], kKnobLabels[i], kKnobDecimals[i], kKnobUnits[i]);
+
+    // Core knobs: same look. No unit -- one step is only *about* 1 dB of that quality.
+    static const char* const kCoreLabels[4] = {"Drive", "Bass", "Mid", "Treble"};
+    const std::array<mrta::ParameterSlider*, 4> coreKnobs{{&coreDrive_, &coreBass_, &coreMid_, &coreTreble_}};
+    for (std::size_t i = 0; i < coreKnobs.size(); ++i)
+    {
+        setUpKnob(*coreKnobs[i], coreLabels_[i], coreValues_[i], kCoreLabels[i], 1, {});
+        coreKnobs[i]->setTooltip("Reshapes the amp model itself, so it also changes how the amp distorts.");
     }
+    for (auto* eq : {&eqBass_, &eqMid_, &eqTreble_, &eqPresence_})
+        eq->setTooltip("Tone filter after the amp.");
+
+    // EQ / CORE switch between the tone knobs and Output.
+    auto styleSwitchLabel = [this](juce::Label& label, const juce::String& text, juce::Justification just) {
+        label.setText(text, juce::dontSendNotification);
+        label.setFont(juce::Font(juce::Font::getDefaultMonospacedFontName(), 10.0f, juce::Font::plain)
+                          .withExtraKerningFactor(0.12f));
+        label.setJustificationType(just);
+        addChildComponent(label);
+    };
+    styleSwitchLabel(toneEqLabel_, "EQ", juce::Justification::centredRight);
+    styleSwitchLabel(toneCoreLabel_, "CORE", juce::Justification::centredLeft);
+    toneSwitch_.setComponentID("toneSwitch");
+    toneSwitch_.setButtonText({});
+    toneSwitch_.setTooltip("Which tone stage is applied -- only one at a time.\n"
+                           "EQ: tone filters after the amp.\n"
+                           "CORE: knobs that reshape the amp model itself.");
+    toneSwitch_.onClick = [this] { updateToneView(); };
+    addChildComponent(toneSwitch_);
 
     // Cab IR strip: label | name (click opens the load menu) | on/off switch.
     styleSideLabel(cabLabel_, "CAB IR");
@@ -238,6 +272,10 @@ void MercuryEditor::timerCallback()
     if (proc_.irGeneration() != lastIrGen_)
         refreshCabChip();
 
+    // Same for the tone stage switch: automation flips it behind the UI.
+    if (toneSwitch_.getToggleState() != lastToneCore_)
+        updateToneView();
+
     // CabOn is a plain toggle button (no onValueChange-style hook for
     // automation-driven changes), so its effect on the IR name text is
     // polled here alongside everything else.
@@ -290,8 +328,36 @@ void MercuryEditor::refreshModelChip()
         slerpToggle_.setVisible(false);
     }
 
+    updateToneView();
+
     // A new model brings a new catalogue and freshly reseeded corners.
     refreshCorners();
+}
+
+void MercuryEditor::updateToneView()
+{
+    const bool hasKnobs = proc_.modelLoaded() && proc_.engine().hasKnobs();
+    const bool showCore = hasKnobs && toneSwitch_.getToggleState();
+    lastToneCore_ = toneSwitch_.getToggleState();
+
+    toneSwitch_.setVisible(hasKnobs);
+    toneEqLabel_.setVisible(hasKnobs);
+    toneCoreLabel_.setVisible(hasKnobs);
+    toneEqLabel_.setColour(juce::Label::textColourId, showCore ? palette::textMuted : palette::cyan);
+    toneCoreLabel_.setColour(juce::Label::textColourId, showCore ? palette::cyan : palette::textMuted);
+
+    const std::array<mrta::ParameterSlider*, 4> eq{{&eqBass_, &eqMid_, &eqTreble_, &eqPresence_}};
+    const std::array<mrta::ParameterSlider*, 4> core{{&coreDrive_, &coreBass_, &coreMid_, &coreTreble_}};
+    for (std::size_t i = 0; i < 4; ++i)
+    {
+        eq[i]->setVisible(!showCore);
+        knobLabels_[i + 1].setVisible(!showCore);
+        knobValues_[i + 1].setVisible(!showCore);
+        core[i]->setVisible(showCore);
+        coreLabels_[i].setVisible(showCore);
+        coreValues_[i].setVisible(showCore);
+    }
+    repaint(); // the row's dividers depend on whether the switch is shown
 }
 
 void MercuryEditor::showModelMenu()
@@ -640,12 +706,22 @@ void MercuryEditor::paint(juce::Graphics& g)
     g.setColour(juce::Colours::black.withAlpha(0.6f));
     g.drawRoundedRectangle(knobRowBounds_.reduced(0.5f), 12.0f, 1.0f);
 
-    juce::ColourGradient kDiv(juce::Colours::transparentBlack, knobDividerX_, knobRowBounds_.getCentreY() - 38.0f,
-                              juce::Colours::transparentBlack, knobDividerX_, knobRowBounds_.getCentreY() + 38.0f,
-                              false);
-    kDiv.addColour(0.5, juce::Colours::black.withAlpha(0.7f));
-    g.setGradientFill(kDiv);
-    g.fillRect(juce::Rectangle<float>(knobDividerX_ - 0.5f, knobRowBounds_.getCentreY() - 38.0f, 1.0f, 76.0f));
+    auto drawKnobDivider = [&](float x) {
+        juce::ColourGradient kDiv(juce::Colours::transparentBlack, x, knobRowBounds_.getCentreY() - 38.0f,
+                                  juce::Colours::transparentBlack, x, knobRowBounds_.getCentreY() + 38.0f, false);
+        kDiv.addColour(0.5, juce::Colours::black.withAlpha(0.7f));
+        g.setGradientFill(kDiv);
+        g.fillRect(juce::Rectangle<float>(x - 0.5f, knobRowBounds_.getCentreY() - 38.0f, 1.0f, 76.0f));
+    };
+    if (toneSwitch_.isVisible())
+    {
+        drawKnobDivider(toneSwitchLeftX_);
+        drawKnobDivider(toneSwitchRightX_);
+    }
+    else
+    {
+        drawKnobDivider(knobDividerX_);
+    }
 
     // CAB IR bar chrome.
     g.setColour(recess);
@@ -752,11 +828,31 @@ void MercuryEditor::resized()
             value.setBounds(col);
         };
         placeKnob(inputGain_, knobLabels_[0], knobValues_[0]);
+        // The core knobs share the EQ knobs' slots; updateToneView() shows one set.
+        const auto toneArea = knobs;
         placeKnob(eqBass_, knobLabels_[1], knobValues_[1]);
         placeKnob(eqMid_, knobLabels_[2], knobValues_[2]);
         placeKnob(eqTreble_, knobLabels_[3], knobValues_[3]);
         placeKnob(eqPresence_, knobLabels_[4], knobValues_[4]);
-        knobDividerX_ = static_cast<float>(knobs.removeFromLeft(slotW).getCentreX());
+        knobs = toneArea;
+        placeKnob(coreDrive_, coreLabels_[0], coreValues_[0]);
+        placeKnob(coreBass_, coreLabels_[1], coreValues_[1]);
+        placeKnob(coreMid_, coreLabels_[2], coreValues_[2]);
+        placeKnob(coreTreble_, coreLabels_[3], coreValues_[3]);
+
+        // Switch slot: "EQ  (o)  CORE" on the knobs' centre line, with a divider
+        // on each side. Without the switch, one divider in the slot's centre.
+        auto switchSlot = knobs.removeFromLeft(slotW);
+        knobDividerX_ = static_cast<float>(switchSlot.getCentreX());
+        toneSwitchLeftX_ = static_cast<float>(switchSlot.getX());
+        toneSwitchRightX_ = static_cast<float>(switchSlot.getRight());
+        auto switchRow = switchSlot.withSizeKeepingCentre(switchSlot.getWidth() - 8, 19)
+                             .withCentre({switchSlot.getCentreX(), knobRow.getY() + 14 + 20 + 28});
+        auto pill = switchRow.withSizeKeepingCentre(38, 19);
+        toneSwitch_.setBounds(pill);
+        toneEqLabel_.setBounds(switchRow.withRight(pill.getX() - 4));
+        toneCoreLabel_.setBounds(switchRow.withLeft(pill.getRight() + 4));
+
         placeKnob(outputGain_, knobLabels_[5], knobValues_[5]);
     }
 

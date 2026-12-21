@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <stdexcept>
+#include <utility>
 
 namespace mercury
 {
@@ -89,6 +91,7 @@ void slerpInto(const float* a, const float* b, int n, float t, float* out)
 void MorphEngine::setModel(std::unique_ptr<MorphModel> model)
 {
     model_ = std::move(model);
+    knobs_.reset();
     assigned_.fill(false);
     cornerDirty_.fill(false);
     blendValid_ = false;
@@ -189,6 +192,29 @@ void MorphEngine::setSmoothingTimeMs(float ms)
     smoothCoeffPerBlock_ = std::clamp(smoothCoeffPerBlock_, 0.0f, 1.0f);
 }
 
+void MorphEngine::setKnobs(Knobs knobs)
+{
+    if (knobs.count() > kMaxKnobs)
+        throw std::runtime_error("too many knobs");
+    knobs_ = std::move(knobs);
+}
+
+void MorphEngine::setKnobAmount(int index, float amount)
+{
+    if (index >= 0 && index < kMaxKnobs)
+        knobAmounts_[index] = amount;
+}
+
+bool MorphEngine::knobsActive() const
+{
+    if (!knobs_)
+        return false;
+    for (int i = 0; i < knobs_->count(); ++i)
+        if (knobAmounts_[i] != 0.0f)
+            return true;
+    return false;
+}
+
 bool MorphEngine::computeBlendWeights(float (&w)[kNumCorners]) const
 {
     // Bilinear weights over the 4 corners: bottom-left, bottom-right, top-left,
@@ -241,7 +267,7 @@ void MorphEngine::rebuildBlendTarget(const float (&w)[kNumCorners])
     blendValid_ = true;
 }
 
-void MorphEngine::rebuildBlendTargetSlerp(const float (&w)[kNumCorners])
+void MorphEngine::slerpCorners()
 {
     // Nested pairwise SLERP over the same corner pairing the bilinear weights
     // imply: bottom row = corners 0 (BL), 1 (BR), top row = corners 2 (TL),
@@ -289,6 +315,16 @@ void MorphEngine::rebuildBlendTargetSlerp(const float (&w)[kNumCorners])
         std::copy(top, top + E, target_.begin());
     else
         std::fill(target_.begin(), target_.end(), 0.0f); // caller only calls this when computeBlendWeights() found "any"
+}
+
+void MorphEngine::rebuildBlendTargetRefold(const float (&w)[kNumCorners])
+{
+    if (slerpActive())
+        slerpCorners();
+    else
+        computeTarget();
+    if (knobsActive())
+        knobs_->apply(target_, knobAmounts_.data());
 
     model_->foldEmbedding(target_, blendTarget_);
     std::copy(w, w + kNumCorners, lastBlendW_);
@@ -342,10 +378,11 @@ void MorphEngine::prepare(double sampleRate, int maxBlockSize)
     }
 
     lastUsedSlerp_ = slerpActive();
+    lastKnobAmounts_ = knobAmounts_;
     if (any)
     {
-        if (lastUsedSlerp_)
-            rebuildBlendTargetSlerp(w);
+        if (needsRefold())
+            rebuildBlendTargetRefold(w);
         else
             rebuildBlendTarget(w);
     }
@@ -410,17 +447,19 @@ void MorphEngine::processBlock(NAM_SAMPLE* in, NAM_SAMPLE* out, int numFrames)
     if (computeBlendWeights(w))
     {
         const bool wantSlerp = slerpActive();
-        bool moved = !blendValid_ || wantSlerp != lastUsedSlerp_;
+        bool moved = !blendValid_ || wantSlerp != lastUsedSlerp_
+                     || (knobs_.has_value() && knobAmounts_ != lastKnobAmounts_);
         for (int i = 0; i < kNumCorners && !moved; ++i)
             moved = (w[i] != lastBlendW_[i]);
 
         if (moved)
         {
-            if (wantSlerp)
-                rebuildBlendTargetSlerp(w);
+            if (needsRefold())
+                rebuildBlendTargetRefold(w);
             else
                 rebuildBlendTarget(w);
             lastUsedSlerp_ = wantSlerp;
+            lastKnobAmounts_ = knobAmounts_;
             settled_ = false;
         }
     }

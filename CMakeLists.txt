@@ -73,7 +73,8 @@ juce_add_binary_data(mercury_bundle SOURCES
     "${mercury_source}/assets/wavenet_a2/bundle.json"
     "${mercury_source}/assets/wavenet_a2/profiles.json"
     "${mercury_source}/assets/delta_a2_v2/delta_a2_tanh_r32_512_v2_bundle.json"
-    "${mercury_source}/assets/delta_a2_v2/delta_a2_tanh_r32_512_v2_profiles.json")
+    "${mercury_source}/assets/delta_a2_v2/delta_a2_tanh_r32_512_v2_profiles.json"
+    "${mercury_source}/assets/delta_a2_v2/delta_a2_tanh_r32_512_v2_knobs.json")
 
 add_plugin(mercury
     VERSION 0.1.0

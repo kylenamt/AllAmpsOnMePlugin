@@ -538,6 +538,68 @@ int main(int argc, char** argv)
         check(rejects(td.json("film_wavenet_a2")), "film arch.type over delta tensors is rejected");
     }
 
+    // --- Knobs: the vectors match Python, and the engine plays the moved vector --
+    {
+        std::printf("Knobs:\n");
+        const std::string dir = "projects/Mercury/assets/delta_a2_v2/";
+        const std::string v2 = readFile(dir + "delta_a2_tanh_r32_512_v2_bundle.json");
+        const std::string knobsText = readFile(dir + "delta_a2_tanh_r32_512_v2_knobs.json");
+        const auto vm = mercury::MorphModel::fromBundleJson(v2);
+        const auto knobs = mercury::Knobs::fromJson(knobsText, vm->embeddingDim(), vm->runSha8());
+        check(knobs.count() == 4, "four knobs");
+
+        const auto cases = nlohmann::json::parse(readFile("tools/knobs_test.json")).at("cases");
+        double worst = 0.0;
+        for (const auto& t : cases)
+        {
+            auto e = t.at("embedding").get<std::vector<float>>();
+            const auto expected = t.at("expected").get<std::vector<float>>();
+            knobs.apply(e, t.at("amounts").get<std::vector<float>>().data());
+            for (std::size_t i = 0; i < e.size(); ++i)
+                worst = std::max(worst, std::fabs(static_cast<double>(e[i]) - expected[i]));
+        }
+        std::printf("  worst difference from Python = %.2e\n", worst);
+        check(worst < 1.0e-5, "moved embeddings match Python");
+
+        // One amp loaded; the knobs are turned while it plays. Once the smoother has
+        // settled it must sound exactly like the already-moved embedding.
+        const auto& t = cases.at(2);
+        const auto amounts = t.at("amounts").get<std::vector<float>>();
+        for (const bool slerp : {false, true})
+        {
+            auto run = [&](const char* key, bool turn) {
+                mercury::MorphEngine engine;
+                auto m = mercury::MorphModel::fromBundleJson(v2);
+                m->setEmbeddingsNormalized(true);
+                engine.setModel(std::move(m));
+                engine.setKnobs(mercury::Knobs::fromJson(knobsText, vm->embeddingDim(), vm->runSha8()));
+                engine.setUseSlerp(slerp);
+                for (int i = 1; i < mercury::MorphEngine::kNumCorners; ++i)
+                    engine.clearCorner(i);
+                engine.setCorner(0, t.at(key).get<std::vector<float>>());
+                engine.prepare(sr, block);
+                std::vector<NAM_SAMPLE> out(block);
+                for (int b = 0; b < 1500; ++b)
+                {
+                    if (turn && b == 10)
+                        for (int k = 0; k < knobs.count(); ++k)
+                            engine.setKnobAmount(k, amounts[static_cast<std::size_t>(k)]);
+                    engine.processBlock(&in[(b % 200) * block], out.data(), block);
+                }
+                return out;
+            };
+            const auto turned = run("embedding", true), expected = run("expected", false), plain = run("embedding", false);
+            double err = 0.0, moved = 0.0;
+            for (int n = 0; n < block; ++n)
+            {
+                err = std::max(err, std::fabs(static_cast<double>(turned[n]) - expected[n]));
+                moved = std::max(moved, std::fabs(static_cast<double>(plain[n]) - expected[n]));
+            }
+            std::printf("  slerp=%d: error %.2e, effect of the knobs %.2e\n", (int)slerp, err, moved);
+            check(err < 1.0e-4 && moved > 100.0 * err, "turning the knobs live plays the moved embedding");
+        }
+    }
+
     // --- Resampler48k: exact host-block length + finite round-trip ----------
     {
         std::printf("Resampler48k:\n");

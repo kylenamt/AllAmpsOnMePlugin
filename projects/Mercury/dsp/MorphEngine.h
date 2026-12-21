@@ -54,9 +54,11 @@
 
 #include <array>
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "CornerFifo.h"
+#include "Knobs.h"
 #include "MorphModel.h"
 
 namespace mercury
@@ -108,6 +110,14 @@ public:
     void setUseSlerp(bool enabled) { useSlerp_ = enabled; }
     bool useSlerp() const { return useSlerp_; }
 
+    // Quality knobs (see Knobs.h), applied to the blended embedding. They belong to
+    // one model, so setModel() drops them: call setKnobs() after it, before prepare().
+    // setKnobAmount() is audio thread safe; its values survive a model change.
+    static constexpr int kMaxKnobs = 8;
+    void setKnobs(Knobs knobs);
+    bool hasKnobs() const { return knobs_.has_value(); }
+    void setKnobAmount(int index, float amount);
+
     // Process num_frames mono samples. Re-blends/hot-swaps weights first if the
     // dot or a corner has moved. in may equal out.
     void processBlock(NAM_SAMPLE* in, NAM_SAMPLE* out, int numFrames);
@@ -123,18 +133,23 @@ private:
     // blendTarget_ = sum_i w[i] * foldedCorners_[i]; caches w into lastBlendW_.
     void rebuildBlendTarget(const float (&w)[kNumCorners]);
 
-    // Spherical counterpart of rebuildBlendTarget(): nested pairwise SLERP of
-    // the raw corner embeddings into target_, then a full re-fold into
+    // Embedding-space counterpart of rebuildBlendTarget(), for SLERP and for the
+    // knobs, neither of which is affine: blend the raw corner embeddings into
+    // target_ (SLERP or linear), move it by the knobs, then a full re-fold into
     // blendTarget_ (no cached-stream shortcut available here -- see the class
     // doc). Also caches w into lastBlendW_ so the two modes share one "did
     // the blend move" trigger in processBlock()/prepare().
-    void rebuildBlendTargetSlerp(const float (&w)[kNumCorners]);
+    void rebuildBlendTargetRefold(const float (&w)[kNumCorners]);
+    void slerpCorners(); // nested pairwise SLERP of the corners into target_
+
+    bool knobsActive() const;
+    bool needsRefold() const { return slerpActive() || knobsActive(); }
 
     // useSlerp_ gated by the model's own capability, so a stale/automated
     // setting for a model that doesn't support it is silently inert.
     bool slerpActive() const { return useSlerp_ && model_ != nullptr && model_->embeddingsNormalized(); }
 
-    void computeTarget();          // fills target_ from corners + (x_,y_); prepare() only
+    void computeTarget();          // fills target_ from corners + (x_,y_), linearly
 
     std::unique_ptr<MorphModel> model_;
 
@@ -164,6 +179,10 @@ private:
     // slerpActive() at the last rebuild. A toggle flip alone doesn't change
     // (x_,y_) or the corners, so lastBlendW_ can't detect it; this catches it.
     bool lastUsedSlerp_ = false;
+
+    std::optional<Knobs> knobs_;
+    std::array<float, kMaxKnobs> knobAmounts_{};
+    std::array<float, kMaxKnobs> lastKnobAmounts_{}; // at the last rebuild
 
     float x_ = 0.5f;
     float y_ = 0.5f;

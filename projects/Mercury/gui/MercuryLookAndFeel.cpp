@@ -144,7 +144,7 @@ namespace
 bool isPillSwitch(const juce::Button& button)
 {
     const auto id = button.getComponentID();
-    return id == "cabSwitch" || id == "slerpSwitch";
+    return id == "cabSwitch" || id == "slerpSwitch" || id == "toneSwitch";
 }
 } // namespace
 
