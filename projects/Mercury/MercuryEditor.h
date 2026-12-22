@@ -98,12 +98,27 @@ private:
     std::array<juce::Label, 6> knobLabels_;
     std::array<juce::Label, 6> knobValues_;
 
-    mrta::ParameterSlider coreDrive_;
-    mrta::ParameterSlider coreBass_;
-    mrta::ParameterSlider coreMid_;
-    mrta::ParameterSlider coreTreble_;
-    std::array<juce::Label, 4> coreLabels_;
-    std::array<juce::Label, 4> coreValues_;
+    // Core knobs (Drive, Bass, Mid, Treble). Each parameter stores an offset;
+    // the knob shows a *position*: where the current blend sits on that knob
+    // (Knobs::progress) plus the offset, clamped to the knob's range and drawn
+    // on a 0..10 dial. So with nothing turned a high-gain blend shows Drive
+    // high and a clean one shows it low, and the dial follows the pad. Turning
+    // the knob sets offset = position - progress; double-click returns to 0.
+    // Plain sliders rather than ParameterSliders, since the dial value is not
+    // the parameter value -- see updateCoreKnobs().
+    static constexpr int kNumCoreKnobs = 4;
+    std::array<juce::Slider, kNumCoreKnobs> coreKnobs_;
+    std::array<juce::RangedAudioParameter*, kNumCoreKnobs> coreParams_{};
+    std::array<double, kNumCoreKnobs> coreProgress_{}; // the blend's own position per knob
+    std::array<juce::Label, kNumCoreKnobs> coreLabels_;
+    std::array<juce::Label, kNumCoreKnobs> coreValues_;
+    bool updatingCoreKnobs_ = false; // set while the dials are moved from code
+    // Sets all four offsets back to 0, i.e. back to the blend's own sound. Sits
+    // under the EQ/CORE switch, shown with the core knobs, enabled when any is turned.
+    juce::TextButton coreReset_;
+    void resetCoreKnobs();
+    void updateCoreKnobs();          // recompute the positions; moves the dials not being dragged
+    double coreMinProgress_ = 0.2, coreMaxProgress_ = 0.8;
 
     mrta::ParameterButton toneSwitch_;
     juce::Label toneEqLabel_, toneCoreLabel_;

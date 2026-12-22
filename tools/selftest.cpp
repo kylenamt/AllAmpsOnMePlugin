@@ -549,22 +549,26 @@ int main(int argc, char** argv)
         check(knobs.count() == 4, "four knobs");
 
         const auto cases = nlohmann::json::parse(readFile("tools/knobs_test.json")).at("cases");
-        double worst = 0.0;
+        double worst = 0.0, worstProgress = 0.0;
         for (const auto& t : cases)
         {
             auto e = t.at("embedding").get<std::vector<float>>();
             const auto expected = t.at("expected").get<std::vector<float>>();
-            knobs.apply(e, t.at("amounts").get<std::vector<float>>().data());
+            const auto progress = t.at("progress").get<std::vector<double>>();
+            for (int k = 0; k < knobs.count(); ++k)
+                worstProgress = std::max(worstProgress, std::fabs(knobs.progress(e, k) - progress[static_cast<std::size_t>(k)]));
+            knobs.apply(e, t.at("offsets").get<std::vector<float>>().data());
             for (std::size_t i = 0; i < e.size(); ++i)
                 worst = std::max(worst, std::fabs(static_cast<double>(e[i]) - expected[i]));
         }
-        std::printf("  worst difference from Python = %.2e\n", worst);
+        std::printf("  worst difference from Python: embedding %.2e, progress %.2e\n", worst, worstProgress);
         check(worst < 1.0e-5, "moved embeddings match Python");
+        check(worstProgress < 1.0e-6, "progress matches Python");
 
         // One amp loaded; the knobs are turned while it plays. Once the smoother has
         // settled it must sound exactly like the already-moved embedding.
         const auto& t = cases.at(2);
-        const auto amounts = t.at("amounts").get<std::vector<float>>();
+        const auto amounts = t.at("offsets").get<std::vector<float>>();
         for (const bool slerp : {false, true})
         {
             auto run = [&](const char* key, bool turn) {
@@ -598,8 +602,48 @@ int main(int argc, char** argv)
             std::printf("  slerp=%d: error %.2e, effect of the knobs %.2e\n", (int)slerp, err, moved);
             check(err < 1.0e-4 && moved > 100.0 * err, "turning the knobs live plays the moved embedding");
         }
-    }
 
+        // MorphEngine::blendCorners() (what the editor uses to place the knobs) must
+        // give the embedding the engine itself plays: an engine fed that one embedding
+        // sounds the same as an engine blending the four corners.
+        for (const bool slerp : {false, true})
+        {
+            std::array<std::vector<float>, 4> c;
+            for (int i = 0; i < 4; ++i)
+                c[static_cast<std::size_t>(i)] = cases.at(static_cast<std::size_t>(i)).at("embedding").get<std::vector<float>>();
+            const float px = 0.3f, py = 0.8f;
+            auto play = [&](bool four, const std::vector<float>& single) {
+                mercury::MorphEngine engine;
+                auto m = mercury::MorphModel::fromBundleJson(v2);
+                m->setEmbeddingsNormalized(true);
+                engine.setModel(std::move(m));
+                engine.setUseSlerp(slerp);
+                for (int i = 0; i < mercury::MorphEngine::kNumCorners; ++i)
+                {
+                    if (four)
+                        engine.setCorner(i, c[static_cast<std::size_t>(i)]);
+                    else if (i == 0)
+                        engine.setCorner(0, single);
+                    else
+                        engine.clearCorner(i);
+                }
+                engine.setMorph(px, py);
+                engine.prepare(sr, block);
+                std::vector<NAM_SAMPLE> out(block);
+                for (int b = 0; b < 400; ++b)
+                    engine.processBlock(&in[(b % 200) * block], out.data(), block);
+                return out;
+            };
+            std::vector<float> blended;
+            const bool ok = mercury::MorphEngine::blendCorners({&c[0], &c[1], &c[2], &c[3]}, px, py, slerp, blended);
+            const auto viaFour = play(true, {}), viaOne = play(false, blended);
+            double err = 0.0;
+            for (int n = 0; n < block; ++n)
+                err = std::max(err, std::fabs(static_cast<double>(viaFour[n]) - viaOne[n]));
+            std::printf("  blendCorners slerp=%d: error %.2e\n", (int)slerp, err);
+            check(ok && err < 1.0e-4, "blendCorners matches the engine's own blend");
+        }
+    }
     // --- Resampler48k: exact host-block length + finite round-trip ----------
     {
         std::printf("Resampler48k:\n");

@@ -28,8 +28,9 @@ static const juce::String morphSmooth{"MorphSmooth"};
 // whose embeddings are normalised (MorphModel::embeddingsNormalized()); the
 // editor hides the control and MorphEngine ignores the setting otherwise.
 static const juce::String morphSlerp{"MorphSlerp"};
-// Core knobs: move the model's embedding, so the amp model itself changes.
-// Order matches knobs.json. Only for a model that ships a knobs file.
+// Core knobs: each stores an offset (progress units, see Knobs.h) that slides
+// the amp toward or away from that knob's max point, so the model itself
+// changes. Order matches knobs.json. Only for a model that ships a knobs file.
 static const juce::String coreDrive{"CoreDrive"};
 static const juce::String coreBass{"CoreBass"};
 static const juce::String coreMid{"CoreMid"};

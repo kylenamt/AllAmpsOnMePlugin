@@ -48,10 +48,6 @@ MercuryEditor::MercuryEditor(MercuryProcessor& processor)
 , eqTreble_(pid::eqTreble, processor.getParameterManager().getAPVTS())
 , eqPresence_(pid::eqPresence, processor.getParameterManager().getAPVTS())
 , outputGain_(pid::outputGain, processor.getParameterManager().getAPVTS())
-, coreDrive_(pid::coreDrive, processor.getParameterManager().getAPVTS())
-, coreBass_(pid::coreBass, processor.getParameterManager().getAPVTS())
-, coreMid_(pid::coreMid, processor.getParameterManager().getAPVTS())
-, coreTreble_(pid::coreTreble, processor.getParameterManager().getAPVTS())
 , slerpToggle_(pid::morphSlerp, processor.getParameterManager().getAPVTS())
 , cabToggle_(pid::cabOn, processor.getParameterManager().getAPVTS())
 , toneSwitch_(pid::toneCore, processor.getParameterManager().getAPVTS())
@@ -145,8 +141,8 @@ MercuryEditor::MercuryEditor(MercuryProcessor& processor)
     static const char* const kKnobLabels[6] = {"Input", "Bass", "Mid", "Treble", "Presence", "Output"};
     static const int kKnobDecimals[6] = {1, 1, 1, 1, 1, 1};
     static const char* const kKnobUnits[6] = {" dB", "", "", "", "", " dB"};
-    auto setUpKnob = [this](mrta::ParameterSlider& knob, juce::Label& label, juce::Label& value,
-                            const juce::String& text, int decimals, const juce::String& unit) {
+    auto setUpKnob = [this](juce::Slider& knob, juce::Label& label, juce::Label& value, const juce::String& text,
+                            int decimals, const juce::String& unit) {
         knob.setSliderStyle(juce::Slider::RotaryVerticalDrag);
         knob.setTextBoxStyle(juce::Slider::NoTextBox, true, 0, 0);
         // JUCE's own default sweep (7 o'clock..5 o'clock, 288deg) is close but
@@ -180,13 +176,43 @@ MercuryEditor::MercuryEditor(MercuryProcessor& processor)
     for (std::size_t i = 0; i < knobs.size(); ++i)
         setUpKnob(*knobs[i], knobLabels_[i], knobValues_[i], kKnobLabels[i], kKnobDecimals[i], kKnobUnits[i]);
 
-    // Core knobs: same look. No unit -- one step is only *about* 1 dB of that quality.
-    static const char* const kCoreLabels[4] = {"Drive", "Bass", "Mid", "Treble"};
-    const std::array<mrta::ParameterSlider*, 4> coreKnobs{{&coreDrive_, &coreBass_, &coreMid_, &coreTreble_}};
-    for (std::size_t i = 0; i < coreKnobs.size(); ++i)
+    // Core knobs: same look, on a 0..10 dial that shows the knob's position
+    // (see the header). The parameter behind each holds the offset.
+    static const char* const kCoreLabels[kNumCoreKnobs] = {"Drive", "Bass", "Mid", "Treble"};
+    const juce::String coreIds[kNumCoreKnobs] = {pid::coreDrive, pid::coreBass, pid::coreMid, pid::coreTreble};
+    for (std::size_t i = 0; i < static_cast<std::size_t>(kNumCoreKnobs); ++i)
     {
-        setUpKnob(*coreKnobs[i], coreLabels_[i], coreValues_[i], kCoreLabels[i], 1, {});
-        coreKnobs[i]->setTooltip("Reshapes the amp model itself, so it also changes how the amp distorts.");
+        auto& knob = coreKnobs_[i];
+        coreParams_[i] = proc_.getParameterManager().getAPVTS().getParameter(coreIds[i]);
+        knob.setRange(0.0, 10.0);
+        setUpKnob(knob, coreLabels_[i], coreValues_[i], kCoreLabels[i], 1, {});
+        knob.setTooltip("Slides the amp model itself toward more (or less) of this quality, so it also changes "
+                        "how the amp distorts. The dial starts where the current amp sits; double-click to go "
+                        "back there.");
+        auto* value = &coreValues_[i];
+        knob.onValueChange = [this, i, value] {
+            value->setText(juce::String(coreKnobs_[i].getValue(), 1), juce::dontSendNotification);
+            if (updatingCoreKnobs_ || coreParams_[i] == nullptr)
+                return;
+            // User turn: the dial is a position; store how far it is from the amp's own.
+            const double pos = coreMinProgress_ + coreKnobs_[i].getValue() / 10.0 * (coreMaxProgress_ - coreMinProgress_);
+            const auto& range = coreParams_[i]->getNormalisableRange();
+            const float offset = juce::jlimit(range.start, range.end, static_cast<float>(pos - coreProgress_[i]));
+            const bool gesture = !coreKnobs_[i].isMouseButtonDown(); // drags open their own gesture
+            if (gesture)
+                coreParams_[i]->beginChangeGesture();
+            coreParams_[i]->setValueNotifyingHost(coreParams_[i]->convertTo0to1(offset));
+            if (gesture)
+                coreParams_[i]->endChangeGesture();
+        };
+        knob.onDragStart = [this, i] {
+            if (coreParams_[i] != nullptr)
+                coreParams_[i]->beginChangeGesture();
+        };
+        knob.onDragEnd = [this, i] {
+            if (coreParams_[i] != nullptr)
+                coreParams_[i]->endChangeGesture();
+        };
     }
     for (auto* eq : {&eqBass_, &eqMid_, &eqTreble_, &eqPresence_})
         eq->setTooltip("Tone filter after the amp.");
@@ -208,6 +234,12 @@ MercuryEditor::MercuryEditor(MercuryProcessor& processor)
                            "CORE: knobs that reshape the amp model itself.");
     toneSwitch_.onClick = [this] { updateToneView(); };
     addChildComponent(toneSwitch_);
+
+    coreReset_.setButtonText("RESET");
+    coreReset_.setTooltip("Return the amp to its own sound: all four core knobs back to where the current "
+                          "blend sits. (Double-click a single dial to reset just that one.)");
+    coreReset_.onClick = [this] { resetCoreKnobs(); };
+    addChildComponent(coreReset_);
 
     // Cab IR strip: label | name (click opens the load menu) | on/off switch.
     styleSideLabel(cabLabel_, "CAB IR");
@@ -275,6 +307,10 @@ void MercuryEditor::timerCallback()
     // Same for the tone stage switch: automation flips it behind the UI.
     if (toneSwitch_.getToggleState() != lastToneCore_)
         updateToneView();
+
+    // The core dials follow the pad, the corners and automation of their offsets.
+    if (coreKnobs_[0].isVisible())
+        updateCoreKnobs();
 
     // CabOn is a plain toggle button (no onValueChange-style hook for
     // automation-driven changes), so its effect on the IR name text is
@@ -347,17 +383,77 @@ void MercuryEditor::updateToneView()
     toneCoreLabel_.setColour(juce::Label::textColourId, showCore ? palette::cyan : palette::textMuted);
 
     const std::array<mrta::ParameterSlider*, 4> eq{{&eqBass_, &eqMid_, &eqTreble_, &eqPresence_}};
-    const std::array<mrta::ParameterSlider*, 4> core{{&coreDrive_, &coreBass_, &coreMid_, &coreTreble_}};
     for (std::size_t i = 0; i < 4; ++i)
     {
         eq[i]->setVisible(!showCore);
         knobLabels_[i + 1].setVisible(!showCore);
         knobValues_[i + 1].setVisible(!showCore);
-        core[i]->setVisible(showCore);
+        coreKnobs_[i].setVisible(showCore);
         coreLabels_[i].setVisible(showCore);
         coreValues_[i].setVisible(showCore);
     }
+    coreReset_.setVisible(showCore);
+    if (showCore)
+        updateCoreKnobs();
     repaint(); // the row's dividers depend on whether the switch is shown
+}
+
+void MercuryEditor::updateCoreKnobs()
+{
+    const Knobs* knobs = proc_.modelLoaded() ? proc_.engine().knobs() : nullptr;
+    if (knobs == nullptr)
+        return;
+    coreMinProgress_ = knobs->minProgress();
+    coreMaxProgress_ = knobs->maxProgress();
+
+    // The blend the engine plays before the knobs, worked out here from the
+    // corners and the pad (never from the engine's audio-thread buffers).
+    auto& apvts = proc_.getParameterManager().getAPVTS();
+    auto rawValue = [&apvts](const juce::String& id, float fallback) {
+        auto* v = apvts.getRawParameterValue(id);
+        return v != nullptr ? v->load() : fallback;
+    };
+    std::array<const std::vector<float>*, MorphEngine::kNumCorners> corners{};
+    for (int i = 0; i < MorphEngine::kNumCorners; ++i)
+        if (proc_.corner(i).assigned)
+            corners[static_cast<std::size_t>(i)] = &proc_.corner(i).embedding;
+    const bool slerp = rawValue(pid::morphSlerp, 0.0f) > 0.5f && proc_.engine().model()->embeddingsNormalized();
+    std::vector<float> blend;
+    const bool any = MorphEngine::blendCorners(corners, rawValue(pid::morphX, 0.5f), rawValue(pid::morphY, 0.5f),
+                                               slerp, blend);
+
+    const juce::ScopedValueSetter<bool> moving(updatingCoreKnobs_, true);
+    const double span = coreMaxProgress_ - coreMinProgress_;
+    auto toDial = [&](double pos) { return juce::jlimit(0.0, 10.0, (pos - coreMinProgress_) / span * 10.0); };
+    for (std::size_t i = 0; i < static_cast<std::size_t>(kNumCoreKnobs); ++i)
+    {
+        if (static_cast<int>(i) >= knobs->count() || coreParams_[i] == nullptr)
+            continue;
+        coreProgress_[i] = any ? knobs->progress(blend, static_cast<int>(i)) : 0.5;
+        coreKnobs_[i].setDoubleClickReturnValue(true, toDial(coreProgress_[i]));
+        if (coreKnobs_[i].isMouseButtonDown())
+            continue; // the user is turning it; leave the dial under their hand
+        const float offset = coreParams_[i]->convertFrom0to1(coreParams_[i]->getValue());
+        coreKnobs_[i].setValue(toDial(coreProgress_[i] + offset), juce::sendNotificationSync);
+    }
+
+    bool anyTurned = false;
+    for (auto* p : coreParams_)
+        anyTurned = anyTurned || (p != nullptr && p->convertFrom0to1(p->getValue()) != 0.0f);
+    coreReset_.setEnabled(anyTurned);
+}
+
+void MercuryEditor::resetCoreKnobs()
+{
+    for (auto* p : coreParams_)
+    {
+        if (p == nullptr)
+            continue;
+        p->beginChangeGesture();
+        p->setValueNotifyingHost(p->convertTo0to1(0.0f));
+        p->endChangeGesture();
+    }
+    updateCoreKnobs();
 }
 
 void MercuryEditor::showModelMenu()
@@ -818,7 +914,7 @@ void MercuryEditor::resized()
         constexpr int kNumSlots = 7; // 5 main knobs + divider + Output
         const int slotW = knobs.getWidth() / kNumSlots;
 
-        auto placeKnob = [&](mrta::ParameterSlider& knob, juce::Label& label, juce::Label& value) {
+        auto placeKnob = [&](juce::Slider& knob, juce::Label& label, juce::Label& value) {
             auto slot = knobs.removeFromLeft(slotW);
             auto col = slot.withSizeKeepingCentre(juce::jmin(70, slot.getWidth()), 98);
             label.setBounds(col.removeFromTop(13));
@@ -835,10 +931,8 @@ void MercuryEditor::resized()
         placeKnob(eqTreble_, knobLabels_[3], knobValues_[3]);
         placeKnob(eqPresence_, knobLabels_[4], knobValues_[4]);
         knobs = toneArea;
-        placeKnob(coreDrive_, coreLabels_[0], coreValues_[0]);
-        placeKnob(coreBass_, coreLabels_[1], coreValues_[1]);
-        placeKnob(coreMid_, coreLabels_[2], coreValues_[2]);
-        placeKnob(coreTreble_, coreLabels_[3], coreValues_[3]);
+        for (std::size_t i = 0; i < static_cast<std::size_t>(kNumCoreKnobs); ++i)
+            placeKnob(coreKnobs_[i], coreLabels_[i], coreValues_[i]);
 
         // Switch slot: "EQ  (o)  CORE" on the knobs' centre line, with a divider
         // on each side. Without the switch, one divider in the slot's centre.
@@ -852,6 +946,8 @@ void MercuryEditor::resized()
         toneSwitch_.setBounds(pill);
         toneEqLabel_.setBounds(switchRow.withRight(pill.getX() - 4));
         toneCoreLabel_.setBounds(switchRow.withLeft(pill.getRight() + 4));
+        // RESET on the knob values' line, under the switch.
+        coreReset_.setBounds(juce::Rectangle<int>(56, 18).withCentre({switchSlot.getCentreX(), knobRow.getY() + 104}));
 
         placeKnob(outputGain_, knobLabels_[5], knobValues_[5]);
     }

@@ -112,11 +112,22 @@ public:
 
     // Quality knobs (see Knobs.h), applied to the blended embedding. They belong to
     // one model, so setModel() drops them: call setKnobs() after it, before prepare().
-    // setKnobAmount() is audio thread safe; its values survive a model change.
+    // setKnobAmount() takes the knob's offset in progress units; it is audio thread
+    // safe, and its values survive a model change. knobs() is for the message thread
+    // (they only change with the model, which is swapped there).
     static constexpr int kMaxKnobs = 8;
     void setKnobs(Knobs knobs);
     bool hasKnobs() const { return knobs_.has_value(); }
+    const Knobs* knobs() const { return knobs_ ? &*knobs_ : nullptr; }
     void setKnobAmount(int index, float amount);
+
+    // The embedding the engine blends from these corners at (x, y), before the
+    // knobs: the same bilinear (renormalised over assigned corners) or nested
+    // SLERP blend as processBlock(). nullptr = unassigned corner. False, with
+    // `out` untouched, when no corner is assigned. Allocates: message thread
+    // only, e.g. for the editor to show where the blend sits on each knob.
+    static bool blendCorners(const std::array<const std::vector<float>*, kNumCorners>& corners, float x, float y,
+                             bool slerp, std::vector<float>& out);
 
     // Process num_frames mono samples. Re-blends/hot-swaps weights first if the
     // dot or a corner has moved. in may equal out.

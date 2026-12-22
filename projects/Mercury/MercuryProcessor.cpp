@@ -259,11 +259,15 @@ static std::vector<mrta::ParameterInfo> makeParameters()
         // normalised. Defaults on so a normalised model morphs the way it was
         // trained the first time it's loaded, with no extra step.
         {pid::morphSlerp, "Slerp", "Linear", "Spherical", true},
-        // Core knobs; one unit is about 1 dB of that quality.
-        {pid::coreDrive, "Core Drive", "", 0.0f, -6.0f, 6.0f, 0.1f, 1.0f},
-        {pid::coreBass, "Core Bass", "", 0.0f, -6.0f, 6.0f, 0.1f, 1.0f},
-        {pid::coreMid, "Core Mid", "", 0.0f, -6.0f, 6.0f, 0.1f, 1.0f},
-        {pid::coreTreble, "Core Treble", "", 0.0f, -6.0f, 6.0f, 0.1f, 1.0f},
+        // Core knobs: how far to slide the amp along each knob's half circle, in
+        // progress units (see Knobs.h). 0 = the amp as it is. The editor shows the
+        // amp's own progress plus this; the engine keeps the result within 0.2..0.8.
+        // Storing the offset, not the position, keeps automation and saved sessions
+        // meaningful when the pad or a corner changes the amp.
+        {pid::coreDrive, "Core Drive", "", 0.0f, -0.6f, 0.6f, 0.01f, 1.0f},
+        {pid::coreBass, "Core Bass", "", 0.0f, -0.6f, 0.6f, 0.01f, 1.0f},
+        {pid::coreMid, "Core Mid", "", 0.0f, -0.6f, 0.6f, 0.01f, 1.0f},
+        {pid::coreTreble, "Core Treble", "", 0.0f, -0.6f, 0.6f, 0.01f, 1.0f},
         {pid::toneCore, "Tone Stage", "EQ", "Core", false},
         // EQ: post-model tone stack, see ParametricEqualizer eq_ in MercuryProcessor.
         // Detented in 1 dB steps (25 positions over the +/-12 dB range) so the

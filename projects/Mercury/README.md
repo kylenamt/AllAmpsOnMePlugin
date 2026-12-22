@@ -125,26 +125,42 @@ profiles and the dot position persist in the plugin state.
 
 A model can ship a knobs file (`assets/<model>/<run>_knobs.json`, listed in
 `CMakeLists.txt` and in that model's `kBuiltInModels` entry). Today only
-`delta_a2_v2` has one. Its four core knobs, **Drive**, **Bass**, **Mid** and
-**Treble** (host names "Core Drive", "Core Bass", ...), move the blended
-embedding instead of filtering the output, so the amp model itself changes:
-more bass also changes how the amp distorts. Range -6..+6, where one step is
-*about* 1 dB of that quality. All at 0 leaves the sound untouched.
+`delta_a2_v2` has one. It holds one **max point** per knob on the sphere the
+embeddings live on: the average of the 5% of amps with the most of that
+quality. Every amp lies on one half circle running from a knob's max point to
+the point opposite it, and its **position** on that knob is
 
-Order in the engine: blend the corners (linear or SLERP), then the knobs
-(`dsp/Knobs.h`), then fold. While any knob is off 0 the engine refolds on
-every change, like SLERP, instead of blending pre-folded corners.
+```
+progress = 1 - angle(amp, max point) / 180 degrees      0 = opposite, 1 = at it
+```
+
+Real amps sit at about 0.36..0.71. Turning a knob slides the amp along its half
+circle, kept within 0.2..0.8 (36..144 degrees from the max point), so it never
+loses all of its own character. Knobs apply one after the other in file order
+(`dsp/Knobs.h`), after the corner blend (linear or SLERP) and before the fold;
+while any knob is turned the engine refolds on every change, like SLERP.
+
+The four knobs are **Drive**, **Bass**, **Mid** and **Treble** (host names
+"Core Drive", ...). Each parameter stores an **offset** from where the amp sits
+(-0.6..+0.6 progress units, 0 = the amp as it is), so automation and saved
+sessions stay meaningful when the pad or a corner changes the amp. The editor
+shows the **position** instead: the current blend's progress plus the offset,
+on a 0..10 dial. With nothing turned a high-gain blend shows Drive high and a
+clean one low, and the dials follow the pad. Double-click a dial to go back to
+the amp's own position. The editor works the blend out itself from the corners
+and the pad (`MorphEngine::blendCorners`, checked against the engine by the
+self-test), never from the engine's audio-thread buffers.
 
 Only one tone stage is applied at a time, chosen by the automatable
 **Tone Stage** parameter (`ToneCore`): **EQ** (the post-model Bass / Mid /
 Treble / Presence filters) or **Core**. The stage not in use is held flat, and
-each keeps its own knob settings for when it is switched back. In the editor a
+each keeps its own settings for when it is switched back. In the editor a
 model with core knobs gets an **EQ / CORE** switch in the knob row, which also
 swaps the four tone slots to show the stage in use. A model without core knobs
 has no switch and always uses the EQ.
 
 A knobs file only fits the exact run it was made on; a mismatched one is
-skipped with a warning and the model still loads. Making directions for a new
+skipped with a warning and the model still loads. Making max points for a new
 run is done in the training repo (`scripts/quality_knobs.py`).
 
 ## Cabinet IR

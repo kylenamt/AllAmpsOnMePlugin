@@ -354,6 +354,66 @@ void MorphEngine::computeTarget()
     }
 }
 
+bool MorphEngine::blendCorners(const std::array<const std::vector<float>*, kNumCorners>& corners, float x, float y,
+                               bool slerp, std::vector<float>& out)
+{
+    // Same clamp as setMorph(), same weights as computeBlendWeights(), same
+    // pairing as slerpCorners(): kept in step with those by the self-test.
+    x = std::clamp(x, -1.0f, 2.0f);
+    y = std::clamp(y, -1.0f, 2.0f);
+    int E = -1;
+    for (const auto* c : corners)
+        if (c != nullptr)
+            E = static_cast<int>(c->size());
+    if (E < 0)
+        return false;
+
+    if (!slerp)
+    {
+        float w[kNumCorners] = {(1.0f - x) * (1.0f - y), x * (1.0f - y), (1.0f - x) * y, x * y};
+        float sum = 0.0f;
+        for (int i = 0; i < kNumCorners; ++i)
+        {
+            if (corners[static_cast<std::size_t>(i)] == nullptr)
+                w[i] = 0.0f;
+            sum += w[i];
+        }
+        if (sum <= 1.0e-12f)
+            return false;
+        out.assign(static_cast<std::size_t>(E), 0.0f);
+        for (int i = 0; i < kNumCorners; ++i)
+        {
+            if (w[i] == 0.0f)
+                continue;
+            const float wi = w[i] / sum;
+            const float* c = corners[static_cast<std::size_t>(i)]->data();
+            for (int e = 0; e < E; ++e)
+                out[static_cast<std::size_t>(e)] += wi * c[e];
+        }
+        return true;
+    }
+
+    // Nested pairwise SLERP: each row across x, then the rows across y.
+    std::vector<float> bottomBuf, topBuf;
+    auto row = [&](const std::vector<float>* a, const std::vector<float>* b, std::vector<float>& buf) -> const float* {
+        if (a != nullptr && b != nullptr)
+        {
+            buf.resize(static_cast<std::size_t>(E));
+            slerpInto(a->data(), b->data(), E, x, buf.data());
+            return buf.data();
+        }
+        return a != nullptr ? a->data() : b != nullptr ? b->data() : nullptr;
+    };
+    const float* bottom = row(corners[0], corners[1], bottomBuf);
+    const float* top = row(corners[2], corners[3], topBuf);
+    out.resize(static_cast<std::size_t>(E));
+    if (bottom != nullptr && top != nullptr)
+        slerpInto(bottom, top, E, y, out.data());
+    else
+        std::copy(bottom != nullptr ? bottom : top, (bottom != nullptr ? bottom : top) + E, out.begin());
+    return true;
+}
+
 void MorphEngine::prepare(double sampleRate, int maxBlockSize)
 {
     if (model_ == nullptr)
