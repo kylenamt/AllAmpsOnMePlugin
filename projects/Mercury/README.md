@@ -1,6 +1,6 @@
 # Mercury (`mercury`)
 
-A VST3/AU/Standalone amp plugin that runs the trained one-to-many FiLM-WaveNet
+A VST3/Standalone amp plugin that runs the trained one-to-many FiLM-WaveNet
 (NAM **A2** topology) and lets you **morph between amp/pedal captures in real
 time** on a 2D XY pad. Paste embedding *profiles* into up to four corners, drag
 the dot, and the conditioning embedding is bilinearly blended and folded into the
@@ -204,7 +204,7 @@ NeuralAmpModelerCore via FetchContent.
 
 ```
 cmake -S . -B build                          # configure (clones JUCE + NAM)
-cmake --build build --target mercury_VST3   # or mercury_Standalone / mercury_AU (macOS)
+cmake --build build --target mercury_VST3   # or mercury_Standalone
 ```
 
 The model always runs at 48 kHz; other host rates are handled by `Resampler48k`.

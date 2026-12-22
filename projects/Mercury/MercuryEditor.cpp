@@ -439,8 +439,9 @@ void MercuryEditor::updateCoreKnobs()
 
     bool anyTurned = false;
     for (auto* p : coreParams_)
-        anyTurned = anyTurned || (p != nullptr && p->convertFrom0to1(p->getValue()) != 0.0f);
+        anyTurned = anyTurned || (p != nullptr && std::abs(p->convertFrom0to1(p->getValue())) >= 1.0e-4f);
     coreReset_.setEnabled(anyTurned);
+    coreReset_.setAlpha(anyTurned ? 1.0f : 0.35f); // the look-and-feel does not dim disabled buttons
 }
 
 void MercuryEditor::resetCoreKnobs()

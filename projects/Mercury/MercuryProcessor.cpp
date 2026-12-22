@@ -314,6 +314,10 @@ MercuryProcessor::MercuryProcessor()
                                                           pid::coreTreble};
     for (int k = 0; k < kNumCoreKnobs; ++k)
         registerParameterCallback(coreIds[static_cast<std::size_t>(k)], [this, k](float v, bool) {
+            // The 0.01 step snaps "0" to a float a hair off it; make it exactly 0
+            // so an untouched knob really leaves the amp alone (and the engine
+            // keeps its fast path).
+            v = std::abs(v) < 1.0e-4f ? 0.0f : v;
             coreAmounts_[static_cast<std::size_t>(k)] = v;
             engine_.setKnobAmount(k, coreApplied() ? v : 0.0f);
         });
