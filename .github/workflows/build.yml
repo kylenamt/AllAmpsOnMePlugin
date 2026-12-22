@@ -37,8 +37,9 @@ jobs:
         include:
           - os: ubuntu-latest
             label: Linux
-          # macos-14 is Apple Silicon and ships Xcode 15 (keeps -ld_classic working).
-          - os: macos-14
+          # macos-latest is Apple Silicon. It tracks GitHub's current image, so a
+          # retired version label (as macos-14 was) can't break the build again.
+          - os: macos-latest
             label: macOS-arm64
           - os: windows-latest
             label: Windows

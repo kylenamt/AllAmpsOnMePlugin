@@ -125,7 +125,9 @@ function(add_plugin target)
     # warning: If you are using Link Time Optimisation (LTO), the new linker introduced in Xcode 15 may produce a broken binary.
     # As a workaround, add either '-Wl,-weak_reference_mismatches,weak' or '-Wl,-ld_classic' to your linker flags.
     # Once you've selected a workaround, you can add JUCE_SILENCE_XCODE_15_LINKER_WARNING to your preprocessor definitions to silence this warning.
+    # The weak-reference flag works with the new linker; -ld_classic is deprecated
+    # and newer Xcode versions drop it.
     if(APPLE)
-        target_link_options(${target} PUBLIC -Wl,-ld_classic)
+        target_link_options(${target} PUBLIC -Wl,-weak_reference_mismatches,weak)
     endif()
 endfunction(add_plugin)
